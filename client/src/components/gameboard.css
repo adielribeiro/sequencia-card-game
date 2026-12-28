@@ -7,7 +7,11 @@
   overflow:auto;
   color:#fff4d8;
   font:500 15px/1.35 system-ui,sans-serif;
-  background:linear-gradient(#100b12a8,transparent 25%,#110c0bc9 72%,#09090e);
+  position:relative;
+  isolation:isolate;
+  background:
+    linear-gradient(180deg,#070612a6,transparent 18%,transparent 74%,#09061280),
+    url('/assets/arena-coliseu.webp') center / 100% 100% no-repeat #101020;
 }
 .sq-layout {
   width:min(96%,1540px); margin:auto; height:100%; min-height:480px;
@@ -30,14 +34,8 @@
 .sq-turn {position:absolute;left:50%;transform:translateX(-50%);text-align:center;max-width:40%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .sq-felt {
   position:relative;container-type:size;
-  width:96%;margin:1.6svh auto;
-  background:repeating-linear-gradient(45deg,#ffffff03 0 1px,transparent 1px 4px),
-    radial-gradient(ellipse,#207065,#104c46 52%,#072829 83%,#041417);
-  border:3px solid #e6bd72;border-radius:10% / 24%;
-  box-shadow:inset 0 0 0 5px #402114,inset 0 0 0 7px #bb8d48,inset 0 0 44px 12px #000b,
-    0 0 0 5px #582f20,0 0 0 8px #b68344,0 0 0 12px #27130d,0 16px 26px #000c;
+  width:84%;margin:1.6svh auto;
 }
-.sq-felt:before {content:'';position:absolute;inset:15px;border-radius:inherit;border:1px solid #f1c87866;pointer-events:none}
 .sq-seat {gap:8px; border-radius:32px;padding:5px 12px 5px 5px;background:#11191e;
   border:1px solid #a78250;box-shadow:0 4px 8px #0007; width:max-content;max-width:125%}
 .sq-seat div {min-width:0}
@@ -47,10 +45,10 @@
 .current .sq-seat {background:#613510;border-color:#fff4b4;box-shadow:0 0 0 2px #dba74e,0 0 20px #ffb02a99}
 .sq-slot {
   width:var(--slot);aspect-ratio:5/7;border-radius:10%;display:grid;place-items:center;
-  background:#00181d55;box-shadow:inset 0 3px 15px #0006;outline:1px solid #ddb97366;
-  font:italic bold 36px Georgia;color:#efd9a342;
+  background:#120f2059;box-shadow:inset 0 3px 15px #0006;outline:1px solid #ddb97394;
+  font:italic bold 36px Georgia;color:#efd9a398;
 }
-.current .sq-slot {outline:2px solid #ffda89;box-shadow:inset 0 0 25px #ffe2742b}
+.current .sq-slot {outline:2px solid #ffda89;color:#ffdb8e;box-shadow:inset 0 0 25px #ffe2742b,0 0 16px #ffb23452}
 .sq-slot .sq-card {animation:sq-play .36s ease-out}
 @keyframes sq-play {from{transform:translateY(18px) scale(1.12) rotate(-6deg);opacity:0}}
 .sq .sq-deck {display:grid;justify-items:center;gap:8px;padding:0;background:none;border:none;font-size:14px}
@@ -69,7 +67,7 @@
 .sq-back:before {content:'';position:absolute;width:56%;aspect-ratio:1;transform:rotate(45deg);border:2px double #ddb473;background:#101f3a88;z-index:-1}
 .sq .sq-gold,.sq-deck b {background:linear-gradient(#ffe49b,#d68b33);border:1px solid #ffe094;color:#2e160a!important;font-weight:800;border-radius:8px;box-shadow:0 3px #79471e}
 .sq-deck b {padding:.5em .85em}
-.sq-deck:disabled b {background:#153133;color:#adbcba!important;border-color:#607572;box-shadow:none}
+.sq-deck:disabled b {background:#221d2c;color:#cbbfbb!important;border-color:#79695c;box-shadow:none}
 .sq-deck:enabled:hover b,.sq-gold:hover {filter:brightness(1.17)}
 .sq-card:before {content:'';position:absolute;inset:2.5%;background:linear-gradient(#15131b 50%,color-mix(in srgb,var(--tint) 23%,#080919));border-radius:inherit}
 .sq-art {position:absolute;top:4%;left:5%;width:90%;aspect-ratio:1;border-radius:7% 7% 42% 42%;
@@ -139,7 +137,7 @@
   .sq-turn {font-size:17px;max-width:32%;left:47%}
   .sq nav {font-size:12px;gap:4px}
   .sq nav button {padding:9px 5px}
-  .sq-felt {width:91%;border-radius:30px}
+  .sq-felt {width:91%}
   .sq-line {font-size:12px}
 }
 @media(max-height:520px) and (orientation:landscape) {
@@ -159,15 +157,34 @@
 .sq-layout {grid-template-columns:minmax(0,1fr)}
 .sq-slot {min-width:0}
 .sq-slot .sq-card {font-style:normal}
-.sq-felt:after {
-  content:"✦";position:absolute;pointer-events:none;left:50%;top:6px;
-  transform:translate(-50%,-50%);color:var(--gold);background:#14322f;
-  padding:0 12px;text-shadow:0 0 7px #ffce56;line-height:1;
+.sq footer {background:radial-gradient(ellipse at bottom,#050714d9,transparent 72%)}
+.sq-line {text-shadow:0 1px 3px #000,0 0 7px #000}
+.sq-line > * {padding:2px 10px;background:#0b0817d4;border-radius:8px}
+@media (orientation:landscape) { .sq-line {padding-inline:15%} }
+.sq-logo,.sq-turn {text-shadow:0 2px 3px black,0 0 10px #120615,0 0 18px black}
+@media (min-width:651px) and (max-width:1000px) {
+  .sq-felt {width:89%}
 }
-.sq footer {background:linear-gradient(transparent,#09090f 19%)}
+@media (orientation:portrait) {
+  .sq {background-size:100% 100%,auto 100%}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .sq::before,.sq::after {
+    content:""; position:absolute; z-index:-1; pointer-events:none;
+    width:18%; height:32%; bottom:6%;
+    background:radial-gradient(ellipse,#ff9b343d,#ff54001a 40%,transparent 70%);
+    animation:arena-flame 2.8s ease-in-out infinite alternate;
+  }
+  .sq::before {left:0}
+  .sq::after {right:0;animation-delay:-1.7s}
+}
+@keyframes arena-flame {
+  0%,60% {opacity:.35;transform:scale(.93)}
+  35%,100% {opacity:.9;transform:scale(1.05)}
+}
+
 @media(max-height:520px) and (orientation:landscape) {
   .sq {--slot:16svh}
-  .sq-felt:after {display:none}
 }
 
 /* The back uses the deck's artwork, without its stack shadow. */
@@ -256,7 +273,7 @@
   grid-row:span 2; width:min(14cqh,7cqw,95px);
   display:grid; margin:0 0 8px;
 }
-.sq-deck span:not(.sq-back) {align-self:end}
+.sq-deck span:not(.sq-back) {align-self:end;text-shadow:0 1px 4px black}
 .sq-deck b {align-self:start}
 @container (max-aspect-ratio: 1/1) {
   .sq-felt > * {--slot:min(16cqh,16cqw);--fan:min(24cqw,20cqh)}
