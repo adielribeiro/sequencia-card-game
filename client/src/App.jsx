@@ -24,20 +24,17 @@ export default function App() {
   const MAX_AI = 3;
   const [mode, setMode] = useState('lobby'); // lobby | play | replay
 
-  // restaura a sessão (se existir)
+  // A sessão pertence à conexão autenticada. Perfis locais não concedem acesso.
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem('sequencia_current_user');
-      if (!raw) return;
-      const u = JSON.parse(raw);
-      if (u?.email && u?.name) {
-        setUser(u);
-        setMyName(u.name);
-        setMyAvatar(u.avatar || 'mage');
-      }
-    } catch {
-      // ignore
-    }
+    const disconnected = () => {
+      setUser(null);
+      setPlayerId(null);
+      setGameId('');
+      setState(null);
+      setMode('lobby');
+    };
+    socket.on('disconnect', disconnected);
+    return () => socket.off('disconnect', disconnected);
   }, []);
 
   // Splash: mostra só ao abrir o app
@@ -90,19 +87,10 @@ export default function App() {
     setUser(u);
     setMyName(u.name);
     setMyAvatar(u.avatar || 'mage');
-    try {
-      localStorage.setItem('sequencia_current_user', JSON.stringify(u));
-    } catch {
-      // ignore
-    }
   };
 
   const handleLogout = () => {
-    try {
-      localStorage.removeItem('sequencia_current_user');
-    } catch {
-      // ignore
-    }
+    socket.disconnect().connect();
     setUser(null);
     setPlayerId(null);
     setGameId('');

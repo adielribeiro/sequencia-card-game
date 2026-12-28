@@ -12,6 +12,9 @@ import http from 'http';
 import { Server as SocketIOServer } from 'socket.io';
 import cors from 'cors';
 import Game from './game.js';
+import { openAccounts } from './accounts.js';
+
+const authenticate = openAccounts(process.env.ACCOUNTS_DB || 'accounts.sqlite');
 
 const app = express();
 // Habilitar CORS para permitir chamadas do front‑end local
@@ -27,6 +30,14 @@ const io = new SocketIOServer(httpServer, {
 // Armazenamento em memória das partidas
 const games = new Map();
 
+function broadcast(game, events) {
+  for (const player of game.players) {
+    if (player.isAI) continue;
+    const recipient = io.sockets.sockets.get(player.socketId);
+    recipient?.emit('update', { state: game.getState(player.id), events });
+  }
+}
+
 const AI_PRE_ROLL_DELAY_MS = 2400;
 const ROLL_MS = 1500;
 const RESULT_MS = 5000;
@@ -38,7 +49,7 @@ function rollDice(game, playerId) {
   if (result.error) return result;
   const trap = game.trapPending;
   const active = () => games.get(game.id) === game && game.trapPending === trap;
-  const publish = events => io.to(game.id).emit('update', { state: game.getState(), events });
+  const publish = events => broadcast(game, events);
   publish();
   setTimeout(() => {
     if (!active()) return;
@@ -127,14 +138,14 @@ function runAI(gameId) {
       if (drawResult?.success && g.started && !g.finished) {
         g.advanceTurn();
       }
-      io.to(gameId).emit('update', { state: g.getState(), events: drawResult.events });
+      broadcast(g, drawResult.events);
       setTimeout(() => runAI(gameId), nextDelay());
       return;
     }
 
     const card = playable[0];
     const result = g.playCard(cur.id, card.id);
-    io.to(gameId).emit('update', { state: g.getState(), events: result.events });
+    broadcast(g, result.events);
     setTimeout(() => runAI(gameId), nextDelay());
   }, AI_TELEGRAPH_MS);
 
@@ -161,6 +172,44 @@ app.get('/log/:gameId', (req, res) => {
 
 io.on('connection', (socket) => {
   console.log('Novo cliente conectado', socket.id);
+  socket.on('authenticate', async (input, reply) => {
+    if (typeof reply !== 'function') return;
+    if (socket.data.user || socket.data.busy) return reply({ error: 'Sessão já iniciada.' });
+    socket.data.busy = true;
+    try {
+      const result = await authenticate(input, socket.handshake.address);
+      if (result.user) socket.data.user = result.user;
+      reply(result);
+    } catch {
+      reply({ error: 'Falha ao acessar as contas.' });
+    } finally {
+      socket.data.busy = false;
+    }
+  });
+
+  // O servidor determina a identidade em cada operação da sala.
+  socket.use(([event, data, reply], next) => {
+    if (event === 'authenticate') return next();
+    const reject = error => {
+      if (typeof reply === 'function') reply({ error });
+      else socket.emit('errorMessage', { error });
+    };
+    if (!socket.data.user) return reject('Faça login para jogar.');
+    if (typeof data?.gameId !== 'string' || !/^[A-Za-z0-9_-]{1,48}$/.test(data.gameId))
+      return reject('Código de sala inválido.');
+    if (event === 'joinGame') {
+      if (socket.data.room) return reject('Saia da partida atual primeiro.');
+      if (typeof reply !== 'function') return;
+      data.name = socket.data.user.name;
+    } else {
+      const seat = games.get(data.gameId)?.players.find(p => p.socketId === socket.id);
+      if (!seat || socket.data.room !== data.gameId) return reject('Você não está nesta sala.');
+      if (data.playerId != null && data.playerId !== seat.id) return reject('Jogador inválido.');
+      data.playerId = seat.id;
+      if (event === 'draw') data.count = 1;
+    }
+    next();
+  });
   // Entrar numa partida existente ou criar nova
   socket.on('joinGame', ({ gameId, name }, callback) => {
     const game = getOrCreateGame(gameId);
@@ -169,9 +218,9 @@ io.on('connection', (socket) => {
       callback({ error: 'Não foi possível entrar: partida já começou ou cheia.' });
       return;
     }
-    socket.join(gameId);
-    callback({ playerId: player.id, state: game.getState() });
-    io.to(gameId).emit('update', { state: game.getState() });
+    socket.data.room = gameId;
+    callback({ playerId: player.id, state: game.getState(player.id) });
+    broadcast(game);
   });
 
   // Sair de uma partida sem derrubar o socket (voltar ao lobby)
@@ -184,10 +233,10 @@ io.on('connection', (socket) => {
 
     const before = game.players.length;
     game.removePlayerBySocket(socket.id);
-    socket.leave(gameId);
+    socket.data.room = null;
 
     if (before !== game.players.length) {
-      io.to(gameId).emit('update', { state: game.getState() });
+      broadcast(game);
     }
 
     // Se a partida ficou vazia, limpa da memória
@@ -202,7 +251,7 @@ io.on('connection', (socket) => {
     const game = games.get(gameId);
     if (!game) return;
     game.setPlayerReady(playerId);
-    io.to(gameId).emit('update', { state: game.getState() });
+    broadcast(game);
   });
   // Iniciar a partida
   /**
@@ -244,7 +293,7 @@ io.on('connection', (socket) => {
     callback && callback({ ok: true });
 
     // notificar clientes e acionar IAs se for o caso
-    io.to(gameId).emit('update', { state: game.getState() });
+    broadcast(game);
     // Pequena pausa para o jogador ver o início antes da IA agir
     setTimeout(() => runAI(gameId), 400);
   });
@@ -257,7 +306,7 @@ socket.on('playCard', ({ gameId, playerId, cardId, targetPlayerId }, callback) =
     }
     const result = game.playCard(playerId, cardId, targetPlayerId);
     if (callback) callback(result);
-    io.to(gameId).emit('update', { state: game.getState(), events: result.events });
+    broadcast(game, result.events);
     // Regra: só pausa 2s no fim da rodada. Caso contrário, uma pausa curta.
     const delay = game.pendingTableClear && !game.trapPending ? 2000 : 400;
     setTimeout(() => runAI(gameId), delay);
@@ -276,7 +325,7 @@ socket.on('playCard', ({ gameId, playerId, cardId, targetPlayerId }, callback) =
     if (!game?.pendingTableClear || game.trapPending || game.finished) return;
     game.clearTable();
     game.pushLog('CLEAR_TABLE', null, { beforeCurrent: game.currentPlayer()?.id, afterCurrent: game.currentPlayer()?.id });
-    io.to(gameId).emit('update', { state: game.getState() });
+    broadcast(game);
 
     // após liberar a próxima rodada, se for vez de IA, ela age
     setTimeout(() => runAI(gameId), 400);
@@ -294,7 +343,7 @@ socket.on('playCard', ({ gameId, playerId, cardId, targetPlayerId }, callback) =
       game.advanceTurn();
     }
     callback && callback(result);
-    io.to(gameId).emit('update', { state: game.getState() });
+    broadcast(game);
     // Regra: só pausa 2s no fim da rodada. Caso contrário, uma pausa curta.
     const delay = game.pendingTableClear && !game.trapPending ? 2000 : 400;
     setTimeout(() => runAI(gameId), delay);
@@ -308,7 +357,7 @@ socket.on('playCard', ({ gameId, playerId, cardId, targetPlayerId }, callback) =
     game.resetGame();
     // iniciar novamente, mantendo os mesmos jogadores
     game.startGame();
-    io.to(gameId).emit('update', { state: game.getState() });
+    broadcast(game);
     // acionar IAs caso o primeiro seja IA
     setTimeout(() => runAI(gameId), 400);
   });
@@ -320,7 +369,7 @@ socket.on('playCard', ({ gameId, playerId, cardId, targetPlayerId }, callback) =
       const before = game.players.length;
       game.removePlayerBySocket(socket.id);
       if (before !== game.players.length) {
-        io.to(id).emit('update', { state: game.getState() });
+        broadcast(game);
       }
     });
   });
@@ -333,5 +382,5 @@ app.get('/', (req, res) => {
 
 const PORT = process.env.PORT || 4000;
 httpServer.listen(PORT, () => {
-  console.log(`Servidor ouvindo na porta ${PORT}`);
+  console.log(`Servidor ouvindo na porta ${httpServer.address().port}`);
 });

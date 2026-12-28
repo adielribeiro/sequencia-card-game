@@ -7,6 +7,7 @@ function setup(t, face, remaining = 8) {
   const a = game.addPlayer('Ana', 'a');
   const b = game.addPlayer('Beto', 'b');
   game.startGame();
+  game.turnIndex = game.roundStarter = 0; // Cenário fixo para a armadilha
   a.hand = [{ id: 'trap', type: 'armadilha' }];
   b.hand = [{ id: 'bow', type: 'arco' }];
   game.deck.cards.length = remaining;

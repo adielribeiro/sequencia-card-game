@@ -47,10 +47,27 @@ sequencia/
 
 ## Executando localmente
 
-1. Certifique‑se de ter o Node.js instalado (versão 18 ou superior).
+1. Certifique‑se de ter o Node.js 24 LTS instalado.
 2. Em dois terminais separados:
    - `cd server && npm install && npm start` – inicia o servidor WebSocket/HTTP na porta 4000.
    - `cd client && npm install && npm run dev` – inicia a aplicação React (Vite) na porta 5173.
 3. Abra o navegador em `http://localhost:5173` para criar uma sala de jogo e convidar amigos (todos os clientes devem usar o mesmo ID da sala para participar).
 
 Esta implementação inicial pretende demonstrar a mecânica e pode ser expandida com melhorias visuais, persistência de estado em banco de dados, autenticação, etc.
+
+## Contas e partidas privadas
+
+Use Node.js 24 LTS. A autenticação é vinculada ao socket. Após fechar a aba ou perder a conexão, faça login novamente. Contas antigas do navegador exigem recadastro com uma senha nova. O servidor não importa esses dados. Limpe os dados antigos do site no navegador após o recadastro se não precisar mais dos perfis anteriores.
+
+O banco SQLite usa o arquivo `accounts.sqlite` por padrão. Para hospedar, defina `ACCOUNTS_DB` como caminho de arquivo em um volume persistente com acesso restrito, fora da pasta pública. Use uma instância do servidor e HTTPS. Um disco temporário pode perder cadastros a cada implantação. Atualize o cliente e o servidor juntos. O frontend antigo não autentica no protocolo novo.
+
+Cada participante recebe somente as cartas da própria mão. As mãos dos adversários e do replay público exibem apenas quantidades. O servidor sorteia quem abre a primeira rodada de cada partida, inclusive nas revanches. A ordem continua rotativa a partir da segunda rodada.
+
+Após instalar as dependências de client e server, rode na raiz:
+
+```sh
+node --test server/*.test.js client/multiplayer.test.js
+node tools/balance.mjs
+```
+
+O simulador compara 10 mil pares de partidas por tamanho de mesa com a mesma sequência de embaralhamento e rolagens em cada par. O cenário fixo substitui o resultado do sorteio pelo primeiro assento. Os bots usam a primeira carta válida.

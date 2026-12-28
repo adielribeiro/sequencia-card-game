@@ -1,22 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AVATARS, AvatarImg } from './avatars.jsx';
 
-const USERS_KEY = 'sequencia_users_v1';
-
-function loadUsers() {
-  try {
-    const raw = localStorage.getItem(USERS_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveUsers(users) {
-  localStorage.setItem(USERS_KEY, JSON.stringify(users));
-}
+import { socket } from '../services/socket.js';
 
 export default function Auth({ onAuth }) {
   const [tab, setTab] = useState('login'); // login | register
@@ -29,47 +14,26 @@ export default function Auth({ onAuth }) {
 
   const normalizedEmail = useMemo(() => email.trim().toLowerCase(), [email]);
 
-  const handleLogin = (e) => {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submit = e => {
     e.preventDefault();
-    const users = loadUsers();
-    const u = users[normalizedEmail];
-    if (!u) {
-      alert('Usuário não encontrado. Faça o cadastro.');
-      setTab('register');
-      return;
-    }
-    if (u.password !== password) {
-      alert('Senha incorreta.');
-      return;
-    }
-    onAuth?.({ name: u.name, email: u.email, avatar: u.avatar || 'mage' });
-  };
-
-  const handleRegister = (e) => {
-    e.preventDefault();
-    const n = name.trim();
-    if (!n) return alert('Informe seu nome.');
-    if (!normalizedEmail || !normalizedEmail.includes('@')) return alert('Informe um e-mail válido.');
-    if (!password || password.length < 4) return alert('Senha muito curta (mín. 4 caracteres).');
-    if (password !== confirm) return alert('As senhas não conferem.');
-
-    const users = loadUsers();
-    if (users[normalizedEmail]) {
-      alert('Esse e-mail já está cadastrado. Faça login.');
-      setTab('login');
-      return;
-    }
-
-    users[normalizedEmail] = {
-      name: n,
-      email: normalizedEmail,
-      password,
-      avatar,
-      createdAt: new Date().toISOString(),
-    };
-    saveUsers(users);
-
-    onAuth?.({ name: n, email: normalizedEmail, avatar });
+    if (busy) return;
+    if (tab === 'register' && password !== confirm) return setError('As senhas não conferem.');
+    if (!socket.connected) return setError('Conectando ao servidor. Tente novamente em instantes.');
+    setBusy(true);
+    setError('');
+    socket.timeout(15000).emit('authenticate', {
+      mode: tab, email: normalizedEmail, name, avatar, password
+    }, (err, result) => {
+      setBusy(false);
+      if (err) {
+        socket.disconnect().connect();
+        return setError('Servidor indisponível. Tente novamente.');
+      }
+      if (result.error) return setError(result.error);
+      onAuth(result.user);
+    });
   };
 
   return (
@@ -78,7 +42,7 @@ export default function Auth({ onAuth }) {
         <div className="authHeader">
           <div>
             <div className="authTitle">Sequência</div>
-            <div className="authSubtitle">Entre para jogar — simples, rápido e sem drama.</div>
+            <div className="authSubtitle">Contas antigas eram locais. Cadastre-se com uma nova senha.</div>
           </div>
           <div className="authTabs">
             <button
@@ -98,8 +62,9 @@ export default function Auth({ onAuth }) {
           </div>
         </div>
 
+        {error && <p role="alert">{error}</p>}
         {tab === 'login' ? (
-          <form className="authForm" onSubmit={handleLogin}>
+          <form className="authForm" onSubmit={submit}>
             <label>
               E-mail
               <input
@@ -121,14 +86,14 @@ export default function Auth({ onAuth }) {
               />
             </label>
 
-            <button className="authPrimary" type="submit">Entrar</button>
+            <button className="authPrimary" type="submit" disabled={busy}>Entrar</button>
 
             <div className="authHint">
               Não tem conta? <button type="button" className="btnLink" onClick={() => setTab('register')}>Cadastrar agora</button>
             </div>
           </form>
         ) : (
-          <form className="authForm" onSubmit={handleRegister}>
+          <form className="authForm" onSubmit={submit}>
             <label>
               Nome
               <input
@@ -155,7 +120,7 @@ export default function Auth({ onAuth }) {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="mín. 4 caracteres"
+                placeholder="mín. 12 caracteres"
                 required
               />
             </label>
@@ -188,7 +153,7 @@ export default function Auth({ onAuth }) {
               </div>
             </div>
 
-            <button className="authPrimary" type="submit">Criar conta</button>
+            <button className="authPrimary" type="submit" disabled={busy}>Criar conta</button>
 
             <div className="authHint">
               Já tem conta? <button type="button" className="btnLink" onClick={() => setTab('login')}>Entrar</button>
