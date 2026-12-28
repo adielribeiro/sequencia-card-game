@@ -120,9 +120,14 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, onStart
   }, [clearing, replayMode, onClearTable]);
 
   if (!me) return null;
-  const first = players.findIndex(p => p.isRoundStarter);
-  const order = players.slice(first).concat(players.slice(0, first));
-  const next = players[(players.indexOf(me) + 1) % players.length];
+  // Os lugares acompanham o observador. Só a numeração gira a cada rodada.
+  const mineIndex = players.indexOf(me);
+  const order = players.slice(mineIndex).concat(players.slice(0, mineIndex));
+  const seats = players.length === 4
+    ? ['bottom', 'left', 'top', 'right']
+    : ['bottom', 'top', 'right'];
+  const starter = order.findIndex(p => p.isRoundStarter);
+  const next = order[1] ?? me;
   const handCenter = (me.hand.length - 1) / 2;
   const status = !started ? 'Aguardando início' : trapPending ? 'Armadilha' :
     winnerId ? 'Fim de jogo' : clearing ? 'Fim da rodada' :
@@ -140,20 +145,22 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, onStart
           </nav>
         </header>
         <section className="sq-felt" aria-label="Mesa">
-          <div className={started ? "sq-lanes dealt" : "sq-lanes"}>
+          <div className="sq-lanes">
             {order.map((p, i) => {
               const card = table.find(c => c.playerId === p.id);
               const mine = p.id === playerId;
               const count = p.handCount ?? p.hand.length;
-              return <div key={p.id} className={'sq-lane' + (live && p.isCurrent ? ' current' : '')}>
-                {started && players.length > 1 && <OpponentHand count={mine ? 0 : count} />}
-                <div className="sq-seat">
-                  <AvatarImg avatarKey={mine ? myAvatar : ['mage','archer','barbarian','warrior'][players.indexOf(p)]} alt="" />
-                  <div><b title={p.name}>{mine ? 'Você' : p.name}</b>
-                    <span>{count} {count === 1 ? 'carta' : 'cartas'}</span></div>
+              return <div key={p.id} data-seat={seats[i]} className={'sq-lane' + (live && p.isCurrent ? ' current' : '')}>
+                <div className="sq-player">
+                  {started && !mine && <OpponentHand count={count} />}
+                  <div className="sq-seat">
+                    <AvatarImg avatarKey={mine ? myAvatar : ['mage','archer','barbarian','warrior'][players.indexOf(p)]} alt="" />
+                    <div><b title={p.name}>{mine ? 'Você' : p.name}</b>
+                      <span>{count} {count === 1 ? 'carta' : 'cartas'}</span></div>
+                  </div>
                 </div>
                 <div className="sq-slot">
-                  {card ? <Card key={card.id} card={card}/> : <span>{i+1}</span>}
+                  {card ? <Card key={card.id} card={card}/> : <span>{(i - starter + order.length) % order.length + 1}</span>}
                 </div>
               </div>;
             })}

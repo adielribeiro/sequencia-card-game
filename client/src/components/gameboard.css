@@ -29,7 +29,7 @@
 .sq small {display:block;text-transform:uppercase;font:700 11px/1.6 system-ui;letter-spacing:.17em;color:#fdeac8}
 .sq-turn {position:absolute;left:50%;transform:translateX(-50%);text-align:center;max-width:40%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .sq-felt {
-  position:relative;display:grid;align-items:center;
+  position:relative;container-type:size;
   width:96%;margin:1.6svh auto;
   background:repeating-linear-gradient(45deg,#ffffff03 0 1px,transparent 1px 4px),
     radial-gradient(ellipse,#207065,#104c46 52%,#072829 83%,#041417);
@@ -38,8 +38,6 @@
     0 0 0 5px #582f20,0 0 0 8px #b68344,0 0 0 12px #27130d,0 16px 26px #000c;
 }
 .sq-felt:before {content:'';position:absolute;inset:15px;border-radius:inherit;border:1px solid #f1c87866;pointer-events:none}
-.sq-lanes {gap:min(3.2vw,6svh);padding-right:7%;position:relative}
-.sq-lane {display:grid;justify-items:center;gap:2svh;width:var(--slot)}
 .sq-seat {gap:8px; border-radius:32px;padding:5px 12px 5px 5px;background:#11191e;
   border:1px solid #a78250;box-shadow:0 4px 8px #0007; width:max-content;max-width:125%}
 .sq-seat div {min-width:0}
@@ -48,14 +46,13 @@
 .sq-seat img {border:2px solid #9a825f;width:clamp(26px,5svh,46px);height:auto}
 .current .sq-seat {background:#613510;border-color:#fff4b4;box-shadow:0 0 0 2px #dba74e,0 0 20px #ffb02a99}
 .sq-slot {
-  width:100%;aspect-ratio:5/7;border-radius:10%;display:grid;place-items:center;
+  width:var(--slot);aspect-ratio:5/7;border-radius:10%;display:grid;place-items:center;
   background:#00181d55;box-shadow:inset 0 3px 15px #0006;outline:1px solid #ddb97366;
   font:italic bold 36px Georgia;color:#efd9a342;
 }
 .current .sq-slot {outline:2px solid #ffda89;box-shadow:inset 0 0 25px #ffe2742b}
 .sq-slot .sq-card {animation:sq-play .36s ease-out}
 @keyframes sq-play {from{transform:translateY(18px) scale(1.12) rotate(-6deg);opacity:0}}
-.sq aside {position:absolute;right:3%;display:grid;place-items:center;max-width:18%}
 .sq .sq-deck {display:grid;justify-items:center;gap:8px;padding:0;background:none;border:none;font-size:14px}
 .sq-back,.sq-card {
   display:grid;width:100%;aspect-ratio:5/7;position:relative;container-type:inline-size;
@@ -133,7 +130,6 @@
   .sq-seat img {width:26px}
   .sq-seat span {font-size:11px}
   .sq .sq-deck {font-size:12px}
-  .sq-lanes {padding-right:13%;gap:3vw}
 }
 @media(max-width:650px) and (orientation:portrait) {
   .sq {--slot:min(23vw,11.7svh);--hand:clamp(76px,22vw,100px)}
@@ -143,19 +139,13 @@
   .sq-turn {font-size:17px;max-width:32%;left:47%}
   .sq nav {font-size:12px;gap:4px}
   .sq nav button {padding:9px 5px}
-  .sq-felt {width:91%;border-radius:30px;grid-template-rows:1fr auto;padding:24px 0}
-  .sq-lanes {display:grid;grid-template-columns:repeat(2,auto);gap:1.5svh 12vw;padding:0}
-  .sq-lane {gap:6px}
-  .sq-seat {max-width:134%}
-  .sq aside {position:static;max-width:none;margin-top:10px}
-  .sq .sq-deck {display:flex;gap:12px;align-items:center;font-size:14px}
-  .sq-back {display:none}
+  .sq-felt {width:91%;border-radius:30px}
   .sq-line {font-size:12px}
 }
 @media(max-height:520px) and (orientation:landscape) {
   .sq {--hand:18svh;--slot:18svh}
   .sq-layout {min-height:350px}
-  .sq-seat img,.sq-back,.sq-logo small {display:none}
+  .sq-seat img,.sq-logo small {display:none}
   .sq-turn,.sq-logo {font-size:17px}
   .sq-seat {font-size:11px;padding:2px 8px}
   .sq nav button {padding:4px 8px}
@@ -167,26 +157,23 @@
   .sq-hand .sq-card {transition:none}
 }
 .sq-layout {grid-template-columns:minmax(0,1fr)}
-.sq-lane {grid-template-columns:minmax(0,1fr)}
 .sq-slot {min-width:0}
 .sq-slot .sq-card {font-style:normal}
 .sq-felt:after {
-  content:"✦";position:absolute;pointer-events:none;left:50%;top:15px;
+  content:"✦";position:absolute;pointer-events:none;left:50%;top:6px;
   transform:translate(-50%,-50%);color:var(--gold);background:#14322f;
   padding:0 12px;text-shadow:0 0 7px #ffce56;line-height:1;
 }
 .sq footer {background:linear-gradient(transparent,#09090f 19%)}
 @media(max-height:520px) and (orientation:landscape) {
   .sq {--slot:16svh}
-  .sq-lanes {gap:5vw}
   .sq-felt:after {display:none}
-  .sq-seat {max-width:150%}
 }
 
 /* The back uses the deck's artwork, without its stack shadow. */
 .sq-fan {
-  display:grid; place-items:center; width:100%; height:calc(var(--slot) * .39);
-  margin-bottom:calc(-1 * min(2svh, 12px)); pointer-events:none;
+  display:grid; place-items:center; width:100%; height:calc(var(--fan) * .39);
+  pointer-events:none;
 }
 .sq-fan > span {
   grid-area:1/1; width:27%; transform-origin:50% 90%;
@@ -219,21 +206,93 @@
 .splashScreen span {position:absolute;bottom:9%;color:#ffdf9b;font:600 15px system-ui}
 .splashScreen .splashLogo {max-height:72svh;object-fit:contain}
 @media (max-width:650px) and (orientation:portrait) {
-  .sq .sq-lanes.dealt {gap:1.2svh 12vw;--slot:min(23vw,10.5svh)}
-  .sq-fan {margin-bottom:-6px}
   .sq nav {gap:3px}
   .sq .sq-turn {left:43%;max-width:27%;font-size:15px}
   .sq nav button.sq-expand {width:30px;height:34px}
 }
 @media (max-height:600px) and (orientation:landscape) {
-  .sq .sq-lanes.dealt {--slot:min(14svh,12vw)}
-  .sq .sq-lane {gap:4px}
-  .sq-fan {margin-bottom:-4px}
-  .sq-fan > span {width:32%}
   .sq nav button.sq-expand {height:30px}
 }
 @media (max-height:600px) and (orientation:landscape) {
   .sq .sq-lane .sq-seat img {display:none!important}
   .sq .sq-seat {padding:2px 7px}
   .sq nav button {padding:4px 8px}
+}
+
+/* O centro da mesa não muda com a ordem de jogo. */
+.sq-felt > * {
+  --slot:min(21cqh, 12cqw, 134px);
+  --fan:min(26cqh, 14cqw, 144px);
+}
+.sq-lanes {position:absolute; inset:0; pointer-events:none}
+.sq-lane, .sq aside {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+}
+.sq-lane {width:var(--slot)}
+.sq-lane[data-seat="top"] {top:20%}
+.sq-lane[data-seat="bottom"] {top:80%}
+.sq-lane[data-seat="left"] {left:29%}
+.sq-lane[data-seat="right"] {left:71%}
+.sq-player {
+  position:absolute; display:flex; align-items:center; flex-direction:column;
+  width:max-content; max-width:18cqw; top:50%; transform:translateY(-50%);
+}
+.sq-player .sq-seat {max-width:100%; pointer-events:auto}
+.sq-player .sq-fan {width:var(--fan)}
+[data-seat="left"] .sq-player {right:calc(100% + 3cqw)}
+[data-seat="right"] .sq-player {left:calc(100% + 3cqw)}
+[data-seat="top"] .sq-player, [data-seat="bottom"] .sq-player {
+  right:calc(100% + 2cqw);
+}
+[data-seat="top"] .sq-fan {
+  position:absolute; left:calc(100% + var(--slot) + 4cqw);
+  top:50%; transform:translateY(-50%);
+}
+.sq .sq-deck {
+  grid-template-columns:auto auto;
+  align-items:center;gap:4px 12px;white-space:nowrap;
+}
+.sq-deck .sq-back {
+  grid-row:span 2; width:min(14cqh,7cqw,95px);
+  display:grid; margin:0 0 8px;
+}
+.sq-deck span:not(.sq-back) {align-self:end}
+.sq-deck b {align-self:start}
+@container (max-aspect-ratio: 1/1) {
+  .sq-felt > * {--slot:min(16cqh,16cqw);--fan:min(24cqw,20cqh)}
+  .sq-lane[data-seat="top"] {top:18%}
+  .sq-lane[data-seat="bottom"] {top:82%}
+  .sq-lane[data-seat="left"] {left:19%;top:56%}
+  .sq-lane[data-seat="right"] {left:81%;top:56%}
+  .sq-player {max-width:27cqw}
+  .sq-player .sq-seat {padding:3px 7px;gap:4px;font-size:12px}
+  .sq-player .sq-seat span {font-size:11px}
+  .sq-player .sq-seat img {width:24px}
+  [data-seat="left"] .sq-player, [data-seat="right"] .sq-player {
+    left:50%; top:auto; bottom:calc(100% + 6px); transform:translateX(-50%);
+  }
+  [data-seat="top"] .sq-player {right:calc(100% + 2cqw)}
+  .sq .sq-deck {grid-template-columns:auto;gap:4px;font-size:12px}
+  .sq aside {top:51%}
+  .sq-deck .sq-back {width:min(12cqh,12cqw)}
+}
+@container (min-aspect-ratio: 1/1) and (max-aspect-ratio: 2/1) {
+  .sq-felt > * {--slot:min(19cqh,11cqw)}
+  .sq-player {max-width:16cqw}
+  .sq-player .sq-seat {font-size:12px;gap:3px;padding:3px 6px}
+  .sq-player .sq-seat img {width:22px}
+  .sq .sq-deck {gap:3px 6px;font-size:11px}
+}
+@container (max-width: 540px) {
+  .sq-player .sq-seat img {display:none!important}
+  .sq .sq-deck {font-size:11px}
+  .sq-deck b {padding:7px}
+  .sq-slot {font-size:24px}
+}
+@container (max-height: 250px) {
+  .sq-felt > * {--slot:18cqh}
+  .sq .sq-deck {gap:2px 7px;font-size:11px}
+  .sq-deck b {padding:4px 7px}
+  .sq-slot {font-size:23px}
+  .sq-deck .sq-back {box-shadow:0 3px #ba9962;margin:0}
 }
