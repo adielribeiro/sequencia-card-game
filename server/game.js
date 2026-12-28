@@ -118,7 +118,12 @@ export default class Game {
   removePlayerBySocket(socketId) {
     const index = this.players.findIndex(p => p.socketId === socketId);
     if (index !== -1) {
-      this.players.splice(index, 1);
+      const [removed] = this.players.splice(index, 1);
+      if (index < this.turnIndex) this.turnIndex--;
+      if (index < this.roundStarter) this.roundStarter--;
+      if (this.trapPending?.status === 'awaitingRoll' && this.trapPending.rollerId === removed.id) {
+        this.trapPending = null;
+      }
       // ajustar turnos caso necessário
       if (this.turnIndex >= this.players.length) {
         this.turnIndex = 0;
@@ -193,7 +198,7 @@ export default class Game {
 
     // Bloqueia qualquer ação enquanto a armadilha não for resolvida.
     // Isso evita "atropelo" de turno (principalmente com IAs) durante o evento.
-    if (this.trapPending && this.trapPending.status === 'awaitingRoll') {
+    if (this.trapPending) {
       return { error: 'Aguarde: a ARMADILHA ainda não foi resolvida.' };
     }
     if (!this.started || this.finished) {
@@ -239,7 +244,7 @@ export default class Game {
 
     let events = [];
     // 🏆 Verificar vitória (mão zerou)
-    if (player.hand.length === 0) {
+    if (!this.trapPending && player.hand.length === 0) {
       this.finished = true;
       this.winnerId = player.id;
       events.push({ type: 'gameOver', winner: player });
@@ -254,7 +259,7 @@ export default class Game {
   // Regras:
   // - 1,3,5 => quem rolou compra 3
   // - 2,4,6 => quem jogou a armadilha compra 2
-  rollTrapDice(playerId) {
+  beginTrapRoll(playerId) {
     if (!this.trapPending || this.trapPending.status !== 'awaitingRoll') {
       return { error: 'Não há armadilha pendente.' };
     }
@@ -262,6 +267,12 @@ export default class Game {
       return { error: 'Não é você que deve rolar o dado.' };
     }
 
+    this.trapPending.status = 'rolling';
+    return { success: true };
+  }
+
+  resolveTrap() {
+    if (this.trapPending?.status !== 'rolling') return;
     const roll = Math.floor(Math.random() * 6) + 1;
 
     const trapper = this.players.find(p => p.id === this.trapPending.trapperId);
@@ -289,6 +300,9 @@ export default class Game {
       trapperId: trapper.id,
       rollerId: roller.id,
       drawPlayerId: drawPlayer.id,
+      count: drawn.length,
+      rollerName: roller.name,
+      drawPlayerName: drawPlayer.name,
       timestamp: Date.now()
     };
 
@@ -301,25 +315,22 @@ export default class Game {
       count: drawn.length
     }];
 
-    // encerra armadilha
-    this.trapPending = null;
-
+    this.trapPending.status = 'result';
     return { success: true, events };
   }
 
-  /**
-   * Variante segura para o servidor: usa o socketId do solicitante para
-   * identificar quem está rolando. Isso evita travamentos quando o client
-   * fica com playerId desatualizado, mas o socket atual é o correto.
-   */
-  rollTrapDiceBySocket(socketId) {
-    const player = this.players.find(p => p.socketId === socketId);
-    if (!player) {
-      return { error: 'Jogador não encontrado para este socket.' };
+  finishTrap() {
+    if (this.trapPending?.status !== 'result') return;
+    const trapper = this.players.find(p => p.id === this.trapPending.trapperId);
+    this.trapPending = null;
+    if (trapper?.hand.length === 0) {
+      this.finished = true;
+      this.winnerId = trapper.id;
+      return [{ type: 'gameOver', winner: trapper }];
     }
-    return this.rollTrapDice(player.id);
+    this._autoDrawAndPassIfStuck();
+    return [];
   }
-
 
   advanceTurn() {
     this._advanceTurnRaw();
@@ -348,7 +359,7 @@ export default class Game {
   _autoDrawAndPassIfStuck(loopGuard = 0) {
     if (!this.started || this.finished) return;
     if (this.pendingTableClear) return;
-    if (this.trapPending && this.trapPending.status === 'awaitingRoll') return;
+    if (this.trapPending) return;
     if (loopGuard > this.players.length) return;
 
     // Nesta base o helper se chama currentPlayer().
@@ -371,8 +382,9 @@ export default class Game {
 
   // Jogador compra cartas voluntariamente (se o monte ainda tiver)
   drawForPlayer(playerId, count = 1) {
+    if (!this.started || this.finished) return { error: 'Partida inativa.' };
     // Durante armadilha, ninguém compra/joga até resolver.
-    if (this.trapPending && this.trapPending.status === 'awaitingRoll') {
+    if (this.trapPending) {
       return { error: 'Aguarde: a ARMADILHA ainda não foi resolvida.' };
     }
     if (this.pendingTableClear) {
@@ -435,6 +447,7 @@ export default class Game {
   
   // 🎬 ENGINE PRO+: limpeza sincronizada da mesa
   clearTable() {
+    if (!this.pendingTableClear || this.trapPending || this.finished) return;
     this.table = [];
 
     // Ao limpar a mesa, iniciamos oficialmente a próxima rodada.
