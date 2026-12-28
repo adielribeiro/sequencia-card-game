@@ -1,10 +1,11 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import Card from './Card.jsx';
 import { AvatarImg } from './avatars.jsx';
 import './gameboard.css';
 
 function outcome(roll, id) {
   const who = roll.drawPlayerId === id ? 'Você' : roll.drawPlayerName;
+  if (roll.count == null) return 'Monte esgotado. A compra foi limitada às cartas disponíveis.';
   if (!roll.count) return 'Monte vazio. Ninguém comprou cartas.';
   const partial = roll.count < (roll.roll % 2 ? 3 : 2);
   return who + ' comprou ' + roll.count + (roll.count === 1 ? ' carta.' : ' cartas.') +
@@ -41,8 +42,54 @@ function Trap({ state, id, onRoll, replay }) {
   );
 }
 
-export default function GameBoard({ state, playerId, myAvatar, onStart, onPlay, onDraw,
+// Servidores anteriores enviam a compra e já liberam a vez no mesmo pacote.
+// Conserve a mesa durante a leitura, mesmo se o bot já tiver jogado.
+function useTrapPresentation(state, replay) {
+  const roll = state?.lastTrapRoll;
+  const legacy = !replay && roll && roll.count == null;
+  const before = useRef(null);
+  const receipt = useRef(null);
+  const [frame, setFrame] = useState(null);
+  const stamp = legacy ? roll.timestamp : null;
+  useEffect(() => {
+    if (state?.trapPending?.status === 'awaitingRoll') before.current = state;
+  }, [state]);
+  useEffect(() => {
+    if (!stamp) {
+      setFrame(null);
+      return;
+    }
+    const previous = before.current;
+    const trapPending = { ...roll, status: 'rolling' };
+    if (previous?.id === state.id && previous.trapPending.rollerId === roll.rollerId) {
+      receipt.current = { stamp, count: previous.remainingDeck - state.remainingDeck };
+    }
+    const snapshot = { ...state, winnerId: null, trapPending };
+    setFrame(snapshot);
+    const reveal = setTimeout(() => {
+      setFrame({ ...snapshot, trapPending: { ...trapPending, status: 'result' } });
+    }, 1500);
+    const release = setTimeout(() => setFrame(null), 6500);
+    return () => {
+      clearTimeout(reveal);
+      clearTimeout(release);
+    };
+  }, [stamp]);
+
+  if (!legacy) return state;
+  const view = frame && frame.lastTrapRoll.timestamp === stamp ? frame : state;
+  const name = id => view.players.find(p => p.id === id)?.name || 'Jogador';
+  const requested = roll.roll % 2 ? 3 : 2;
+  // A diferença do monte também cobre compras parciais.
+  return { ...view, lastTrapRoll: { ...roll,
+    count: receipt.current?.stamp === stamp ? receipt.current.count : (view.remainingDeck > 0 ? requested : null),
+    drawPlayerName: name(roll.drawPlayerId), rollerName: name(roll.rollerId)
+  } };
+}
+
+export default function GameBoard({ state: incoming, playerId, myAvatar, onStart, onPlay, onDraw,
   onRollDice, onReset, onExit, onClearTable, replayMode = false }) {
+  const state = useTrapPresentation(incoming, replayMode);
   const { players = [], table = [], started, winnerId, remainingDeck, trapPending,
     pendingTableClear, lastTrapRoll, roundCount } = state || {};
   const me = players.find(p => p.id === playerId);
@@ -117,8 +164,8 @@ export default function GameBoard({ state, playerId, myAvatar, onStart, onPlay, 
           </div></div>
         </footer>
       </div>
-      {trapPending && <Trap state={state} id={playerId} onRoll={onRollDice} replay={replayMode}/>}
-      {winnerId && !trapPending && <div className="sq-shade"><div className="sq-dialog">
+      {trapPending && !winnerId && <Trap state={state} id={playerId} onRoll={onRollDice} replay={replayMode}/>}
+      {winnerId && <div className="sq-shade"><div className="sq-dialog">
         <small>Fim de jogo</small>
         <h2>{winnerId === playerId ? 'Você' : players.find(p => p.id === winnerId)?.name} venceu!</h2>
         {!replayMode && <button className="sq-gold" onClick={onReset}>Jogar de novo</button>}
