@@ -149,7 +149,7 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, onStart
         </section>
         <footer>
           <div className="sq-line">
-            <b>Sua mão · {me.hand.length}</b>
+            <b>{replayMode ? 'Mão oculta' : 'Sua mão'} · {me.handCount ?? me.hand.length}</b>
             {lastTrapRoll && !trapPending && <span>Dado {lastTrapRoll.roll} · {outcome(lastTrapRoll, playerId)}</span>}
           </div>
           <div className="sq-scroll"><div className="sq-hand">

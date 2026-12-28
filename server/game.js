@@ -153,8 +153,8 @@ export default class Game {
     for (const player of this.players) {
       player.hand = this.deck.draw(8);
     }
-    this.turnIndex = 0;
-    this.roundStarter = 0;
+    this.roundStarter = Math.floor(Math.random() * this.players.length);
+    this.turnIndex = this.roundStarter;
     this.table = [];
     this.pendingTableClear = false;
     this.trapPending = null; // { trapperId, rollerId, status: 'awaitingRoll' }
@@ -247,7 +247,7 @@ export default class Game {
     if (!this.trapPending && player.hand.length === 0) {
       this.finished = true;
       this.winnerId = player.id;
-      events.push({ type: 'gameOver', winner: player });
+      events.push({ type: 'gameOver', winner: { id: player.id, name: player.name } });
     }
 
     // Avançar turno
@@ -326,7 +326,7 @@ export default class Game {
     if (trapper?.hand.length === 0) {
       this.finished = true;
       this.winnerId = trapper.id;
-      return [{ type: 'gameOver', winner: trapper }];
+      return [{ type: 'gameOver', winner: { id: trapper.id, name: trapper.name } }];
     }
     this._autoDrawAndPassIfStuck();
     return [];
@@ -413,7 +413,7 @@ export default class Game {
     return this.logs;
   }
 
-  getState() {
+  getState(viewerId) {
     return {
       id: this.id,
       started: this.started,
@@ -423,7 +423,7 @@ export default class Game {
         id: p.id,
         name: p.name,
         handCount: p.hand.length,
-        hand: p.hand, // enviar mão completa para simplicidade; em produção ocultar cartas de outros jogadores
+        hand: p.id === viewerId ? [...p.hand] : [],
         isCurrent: idx === this.turnIndex,
         isRoundStarter: idx === this.roundStarter
         ,
