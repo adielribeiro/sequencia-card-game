@@ -123,6 +123,7 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, onStart
   const first = players.findIndex(p => p.isRoundStarter);
   const order = players.slice(first).concat(players.slice(0, first));
   const next = players[(players.indexOf(me) + 1) % players.length];
+  const handCenter = (me.hand.length - 1) / 2;
   const status = !started ? 'Aguardando início' : trapPending ? 'Armadilha' :
     winnerId ? 'Fim de jogo' : clearing ? 'Fim da rodada' :
     me.isCurrent ? 'Sua vez' : 'Vez de ' + active?.name;
@@ -170,11 +171,17 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, onStart
             {lastTrapRoll && !trapPending && <span>Dado {lastTrapRoll.roll} · {outcome(lastTrapRoll, playerId)}</span>}
           </div>
           <div className="sq-scroll"><div className="sq-hand">
-            {me.hand.map(card => {
+            {me.hand.map((card, index) => {
+              // A curva diminui conforme a mão esvazia. A última carta fica reta.
+              const position = (index - handCenter) / Math.max(3.5, handCenter);
+              const fan = {
+                '--tilt': (position * 11) + 'deg',
+                '--drop': (position ** 2 * 17 - 7) + '%'
+              };
               const blocked = card.type !== 'poção' && table.some(c => c.type === card.type);
               const hint = blocked ? 'Já está na mesa' : card.type === 'armadilha' ?
                 'Armadilha para ' + next.name : card.type === 'poção' ? 'Poção · pode repetir' : card.type;
-              return <button key={card.id} disabled={!canAct || blocked}
+              return <button key={card.id} style={fan} disabled={!canAct || blocked}
                 className={blocked ? 'used' : ''} title={hint} aria-label={hint}
                 onClick={() => onPlay(card.id)}><Card card={card}/></button>;
             })}
