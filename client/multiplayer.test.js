@@ -7,7 +7,7 @@ import { io } from 'socket.io-client';
 test('Duas conexões autenticadas, compra, validação do turno e privacidade', {timeout:15000}, async t => {
   const server = spawn(process.execPath, ['index.js'], {
     cwd: new URL('../server/', import.meta.url),
-    env: { ...process.env, PORT:'0', ACCOUNTS_DB:':memory:' },
+    env: { ...process.env, PORT:'0', RENDER:'', DATABASE_URL:'', ACCOUNTS_DB:':memory:' },
     stdio:['ignore','pipe','inherit']
   });
   t.after(() => server.kill());

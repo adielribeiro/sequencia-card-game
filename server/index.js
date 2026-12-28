@@ -12,9 +12,12 @@ import http from 'http';
 import { Server as SocketIOServer } from 'socket.io';
 import cors from 'cors';
 import Game from './game.js';
-import { openAccounts } from './accounts.js';
+import { openAccounts, postgresAccounts } from './accounts.js';
 
-const authenticate = openAccounts(process.env.ACCOUNTS_DB || 'accounts.sqlite');
+if (process.env.RENDER && !process.env.DATABASE_URL) throw new Error('Configure DATABASE_URL.');
+const authenticate = process.env.DATABASE_URL
+  ? await postgresAccounts(process.env.DATABASE_URL)
+  : openAccounts(process.env.ACCOUNTS_DB || 'accounts.sqlite');
 
 const app = express();
 // Habilitar CORS para permitir chamadas do front‑end local
@@ -379,6 +382,11 @@ socket.on('playCard', ({ gameId, playerId, cardId, targetPlayerId }, callback) =
 app.get('/', (req, res) => {
   res.send('Servidor Sequência em execução.');
 });
+
+app.get('/health', (_req, res) => res.json({
+  service: 'sequencia', accounts: process.env.DATABASE_URL ? 'postgres' : 'sqlite',
+  version: process.env.RENDER_GIT_COMMIT?.slice(0, 8)
+}));
 
 const PORT = process.env.PORT || 4000;
 httpServer.listen(PORT, () => {

@@ -59,7 +59,7 @@ Esta implementação inicial pretende demonstrar a mecânica e pode ser expandid
 
 Use Node.js 24 LTS. A autenticação é vinculada ao socket. Após fechar a aba ou perder a conexão, faça login novamente. Contas antigas do navegador exigem recadastro com uma senha nova. O servidor não importa esses dados. Limpe os dados antigos do site no navegador após o recadastro se não precisar mais dos perfis anteriores.
 
-O banco SQLite usa o arquivo `accounts.sqlite` por padrão. Para hospedar, defina `ACCOUNTS_DB` como caminho de arquivo em um volume persistente com acesso restrito, fora da pasta pública. Use uma instância do servidor e HTTPS. Um disco temporário pode perder cadastros a cada implantação. Atualize o cliente e o servidor juntos. O frontend antigo não autentica no protocolo novo.
+Em desenvolvimento, o SQLite usa `accounts.sqlite` ou o arquivo definido em `ACCOUNTS_DB`. No Render, o servidor exige `DATABASE_URL` e usa o Postgres interno vinculado pelo Blueprint. O Postgres gratuito expira em 30 dias. Planeje a migração antes do vencimento. Use uma instância do servidor e HTTPS. Um disco temporário pode perder cadastros a cada implantação. Atualize o cliente e o servidor juntos. O frontend antigo não autentica no protocolo novo.
 
 Cada participante recebe somente as cartas da própria mão. As mãos dos adversários e do replay público exibem apenas quantidades. O servidor sorteia quem abre a primeira rodada de cada partida, inclusive nas revanches. A ordem continua rotativa a partir da segunda rodada.
 

@@ -1,3 +1,4 @@
+import pg from 'pg';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -14,6 +15,29 @@ export function openAccounts(path) {
   )`);
   const find = db.prepare('SELECT * FROM accounts WHERE email = ?');
   const insert = db.prepare('INSERT OR IGNORE INTO accounts VALUES (?, ?, ?, ?, ?)');
+  return createAuthenticator(
+    email => find.get(email),
+    (...args) => insert.run(...args).changes
+  );
+}
+
+export async function postgresAccounts(connectionString) {
+  const pool = new pg.Pool({ connectionString, max: 4, connectionTimeoutMillis: 5000 });
+  pool.on('error', () => console.error('Conexão ociosa do banco interrompida.'));
+  await pool.query(`CREATE TABLE IF NOT EXISTS accounts (
+    email TEXT PRIMARY KEY, name TEXT NOT NULL, avatar TEXT NOT NULL,
+    salt BYTEA NOT NULL, digest BYTEA NOT NULL
+  )`);
+  return createAuthenticator(
+    async email => (await pool.query('SELECT * FROM accounts WHERE email = $1', [email])).rows[0],
+    async (...args) => (await pool.query(
+      'INSERT INTO accounts (email, name, avatar, salt, digest) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (email) DO NOTHING',
+      args
+    )).rowCount
+  );
+}
+
+function createAuthenticator(findAccount, insertAccount) {
   const attempts = new Map();
   let running = 0;
   const cleanup = setInterval(() => {
@@ -48,11 +72,11 @@ export function openAccounts(path) {
     }
     running++;
     try {
-      const account = find.get(email);
+      const account = await findAccount(email);
       const salt = register || !account ? randomBytes(16) : account.salt;
       const digest = await derive(password, salt, 64, options);
       if (register) {
-        if (!insert.run(email, name, avatar, salt, digest).changes)
+        if (!await insertAccount(email, name, avatar, salt, digest))
           return { error: 'Não foi possível cadastrar este e-mail.' };
         return { user: { email, name, avatar } };
       }
