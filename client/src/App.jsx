@@ -4,6 +4,7 @@ import Lobby from './components/Lobby.jsx';
 import Replay from './components/Replay.jsx';
 import GameBoard from './components/GameBoard.jsx';
 import Auth from './components/Auth.jsx';
+import Fullscreen, { enterOnce } from './components/Fullscreen.jsx';
 import SplashScreen from './components/SplashScreen.jsx';
 
 // Socket centralizado (URL via env: VITE_SERVER_URL/VITE_SOCKET_URL)
@@ -67,6 +68,7 @@ export default function App() {
       alert('Faça login antes de entrar na partida.');
       return;
     }
+    enterOnce();
     socket.emit('joinGame', { gameId: joinGameId, name }, (response) => {
       if (response.error) {
         alert(response.error);
@@ -196,7 +198,8 @@ export default function App() {
       <div className="appContainer">
         {content}
       </div>
-      {showSplash && <SplashScreen />}
+      {!playerId && mode !== 'replay' && <Fullscreen />}
+      {showSplash && <SplashScreen onSkip={() => setShowSplash(false)} />}
     </div>
   );
 }

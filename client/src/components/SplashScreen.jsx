@@ -1,11 +1,13 @@
 import React from 'react';
 
+import { canFullscreen, enterOnce } from './Fullscreen.jsx';
 import logo from '../assets/ArchangelSoft.png';
 
-export default function SplashScreen() {
+export default function SplashScreen({ onSkip }) {
   return (
-    <div className="splashScreen" aria-label="Splash screen">
+    <button type="button" className="splashScreen" onClick={() => { enterOnce(); onSkip(); }}>
       <img className="splashLogo" src={logo} alt="ArchangelSoft" />
-    </div>
+      <span>{canFullscreen ? 'Abrir em tela cheia' : 'Continuar'}</span>
+    </button>
   );
 }

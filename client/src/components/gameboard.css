@@ -157,3 +157,58 @@
   .sq-felt:after {display:none}
   .sq-seat {max-width:150%}
 }
+
+/* The back uses the deck's artwork, without its stack shadow. */
+.sq-fan {
+  display:grid; place-items:center; width:100%; height:calc(var(--slot) * .39);
+  margin-bottom:calc(-1 * min(2svh, 12px)); pointer-events:none;
+}
+.sq-fan > span {
+  grid-area:1/1; width:27%; transform-origin:50% 90%;
+  transition:transform .32s ease-out;
+}
+.sq-fan .sq-back {
+  display:grid; width:100%; margin:0; border:1px solid #ffd987;
+  background-size:8px 8px; box-shadow:inset 0 0 0 2px #101933,inset 0 0 0 3px #b78950,0 2px 5px #000a;
+  animation:sq-deal .32s ease-out;
+}
+.sq-fan .sq-back:before {border-width:1px}
+.sq-fan .sq-back i {font-size:36cqw}
+.sq-seat {position:relative}
+@keyframes sq-deal {from {opacity:0; transform:translateY(-25%) scale(.8)}}
+@media (prefers-reduced-motion:reduce) {
+  .sq-fan > span {transition:none}
+  .sq-fan .sq-back {animation:none}
+}
+.gameRoot > button.sq-expand, .sq nav button.sq-expand {
+  display:grid; place-items:center; width:36px; height:36px; padding:0;
+  border:1px solid #bc905a88; background:#171620ed; border-radius:9px;
+  color:#ffe4a8; cursor:pointer;
+}
+.gameRoot > button.sq-expand {
+  position:absolute; top:max(10px,env(safe-area-inset-top)); right:max(12px,env(safe-area-inset-right)); z-index:4;
+}
+.gameRoot > button.splashScreen {
+  position:fixed; inset:0; z-index:9999; padding:0; border:none; width:100%; height:100%; cursor:pointer;
+}
+.splashScreen span {position:absolute;bottom:9%;color:#ffdf9b;font:600 15px system-ui}
+.splashScreen .splashLogo {max-height:72svh;object-fit:contain}
+@media (max-width:650px) and (orientation:portrait) {
+  .sq .sq-lanes.dealt {gap:1.2svh 12vw;--slot:min(23vw,10.5svh)}
+  .sq-fan {margin-bottom:-6px}
+  .sq nav {gap:3px}
+  .sq .sq-turn {left:43%;max-width:27%;font-size:15px}
+  .sq nav button.sq-expand {width:30px;height:34px}
+}
+@media (max-height:600px) and (orientation:landscape) {
+  .sq .sq-lanes.dealt {--slot:min(14svh,12vw)}
+  .sq .sq-lane {gap:4px}
+  .sq-fan {margin-bottom:-4px}
+  .sq-fan > span {width:32%}
+  .sq nav button.sq-expand {height:30px}
+}
+@media (max-height:600px) and (orientation:landscape) {
+  .sq .sq-seat img {display:none}
+  .sq .sq-seat {padding:2px 7px}
+  .sq nav button {padding:4px 8px}
+}

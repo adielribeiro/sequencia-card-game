@@ -1,7 +1,22 @@
 import React, { useEffect, useState, useRef } from 'react';
 import Card from './Card.jsx';
+import Fullscreen from './Fullscreen.jsx';
 import { AvatarImg } from './avatars.jsx';
 import './gameboard.css';
+
+function OpponentHand({ count }) {
+  const middle = (count - 1) / 2;
+  const step = Math.min(36, 235 / Math.max(1, count - 1));
+  return <div className="sq-fan" aria-hidden="true">
+    {Array.from({length: count}, (_, index) => {
+      const offset = index - middle;
+      const tilt = offset / Math.max(3.5, middle);
+      return <span key={index} style={{
+        transform: `translate(${offset * step}%, ${tilt * tilt * 12}%) rotate(${tilt * 15}deg)`
+      }}><Card /></span>;
+    })}
+  </div>;
+}
 
 function outcome(roll, id) {
   const who = roll.drawPlayerId === id ? 'Você' : roll.drawPlayerName;
@@ -118,17 +133,19 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, onStart
           <div className="sq-logo">Sequência <small>Sala {state.id}</small></div>
           <div className="sq-turn" role="status"><small>Rodada {roundCount}</small>{status}</div>
           <nav>
+            <Fullscreen />
             {!replayMode && started && <button onClick={() => window.confirm('Reiniciar a partida para todos?') && onReset()}>Reiniciar</button>}
             <button onClick={onExit}>Sair</button>
           </nav>
         </header>
         <section className="sq-felt" aria-label="Mesa">
-          <div className="sq-lanes">
+          <div className={started ? "sq-lanes dealt" : "sq-lanes"}>
             {order.map((p, i) => {
               const card = table.find(c => c.playerId === p.id);
               const mine = p.id === playerId;
               const count = p.handCount ?? p.hand.length;
               return <div key={p.id} className={'sq-lane' + (live && p.isCurrent ? ' current' : '')}>
+                {started && players.length > 1 && <OpponentHand count={mine ? 0 : count} />}
                 <div className="sq-seat">
                   <AvatarImg avatarKey={mine ? myAvatar : ['mage','archer','barbarian','warrior'][players.indexOf(p)]} alt="" />
                   <div><b title={p.name}>{mine ? 'Você' : p.name}</b>
