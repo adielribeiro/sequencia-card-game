@@ -27,50 +27,54 @@ const io = new SocketIOServer(httpServer, {
 // Armazenamento em memória das partidas
 const games = new Map();
 
-// Tempo para o jogador entender o evento da armadilha (overlay do dado no client).
-// Mantém o jogo legível antes das IAs continuarem jogando.
-const TRAP_UI_DELAY_MS = 2600;
-const AI_PRE_ROLL_DELAY_MS = 900;
+const AI_PRE_ROLL_DELAY_MS = 2400;
+const ROLL_MS = 1500;
+const RESULT_MS = 5000;
+
+// O objeto da armadilha identifica a jogada. Timers de uma partida
+// reiniciada não podem alterar uma armadilha nova.
+function rollDice(game, playerId) {
+  const result = game.beginTrapRoll(playerId);
+  if (result.error) return result;
+  const trap = game.trapPending;
+  const active = () => games.get(game.id) === game && game.trapPending === trap;
+  const publish = events => io.to(game.id).emit('update', { state: game.getState(), events });
+  publish();
+  setTimeout(() => {
+    if (!active()) return;
+    const resolution = game.resolveTrap();
+    publish(resolution?.events);
+    if (resolution?.error) return runAI(game.id);
+    setTimeout(() => {
+      if (!active()) return;
+      publish(game.finishTrap());
+      runAI(game.id);
+    }, RESULT_MS);
+  }, ROLL_MS);
+  return result;
+}
+
 // Tempo para "telegrafar" a vez da IA (piscar amarelo) antes dela agir.
 const AI_TELEGRAPH_MS = 850;
 
 // Evita agendar múltiplas ações da IA ao mesmo tempo para a mesma partida.
 const aiTimers = new Map(); // gameId -> { t, playerId }
 
-/**
- * Executa jogadas automáticas para bots enquanto for a vez deles.
- * Escolhe a primeira carta válida na mão (considerando regras de repetição de
- * naipes) e, se for uma armadilha, escolhe um alvo aleatório dentre os outros
- * jogadores. Após cada jogada, envia o estado atualizado aos clientes.
- * Usa setTimeout para introduzir um pequeno atraso entre jogadas sucessivas.
- * @param {string} gameId Identificador da partida
- */
 function runAI(gameId) {
   const game = games.get(gameId);
-  if (!game) return;
-  if (!game.started || game.finished) return;
-
-  // 🎲 Anti-travamento:
-  // Se houver armadilha pendente e o jogador que deve rolar for IA,
-  // rola o dado mesmo que estejamos esperando o clearTable do fim da rodada.
-  if (game.trapPending && game.trapPending.status === 'awaitingRoll') {
-    const roller = game.players?.find(p => p.id === game.trapPending.rollerId);
-    if (roller && roller.isAI) {
-      // Dá um tempo pro humano ver a armadilha cair antes da IA rolar.
+  if (!game?.started || game.finished) return;
+  const trap = game.trapPending;
+  if (trap) {
+    const roller = game.players.find(p => p.id === trap.rollerId);
+    if (trap.status === 'awaitingRoll' && roller?.isAI) {
       setTimeout(() => {
-        const roll = game.rollTrapDice(roller.id);
-        io.to(gameId).emit('update', { state: game.getState(), events: roll.events });
-
-        // Depois do resultado, segura mais um pouco para leitura.
-        setTimeout(() => runAI(gameId), TRAP_UI_DELAY_MS);
+        if (games.get(gameId) === game && game.trapPending === trap && trap.status === 'awaitingRoll') {
+          rollDice(game, roller.id);
+        }
       }, AI_PRE_ROLL_DELAY_MS);
-      return;
     }
-
-    // Armadilha pendente com humano rolando: não roda IA.
     return;
   }
-
 
   // Se estamos no "fim da rodada" aguardando limpar a mesa,
   // não executa IA agora (a IA será reacionada após clearTable).
@@ -88,18 +92,6 @@ function runAI(gameId) {
     aiTimers.delete(gameId);
   }
 
-  // 🎲 Se houver armadilha pendente e for a vez do bot rolar o dado, ele rola antes de qualquer ação.
-  // (redundante pela guarda acima, mas deixamos por segurança)
-  if (game.trapPending && game.trapPending.status === 'awaitingRoll' && game.trapPending.rollerId === current.id) {
-    setTimeout(() => {
-      const roll = game.rollTrapDice(current.id);
-      io.to(gameId).emit('update', { state: game.getState(), events: roll.events });
-      setTimeout(() => runAI(gameId), TRAP_UI_DELAY_MS);
-    }, AI_PRE_ROLL_DELAY_MS);
-    return;
-  }
-
-
   const t = setTimeout(() => {
     aiTimers.delete(gameId);
 
@@ -107,7 +99,7 @@ function runAI(gameId) {
     if (!g || !g.started || g.finished) return;
 
     // Se apareceu armadilha pendente, deixa a rotina cuidar.
-    if (g.trapPending && g.trapPending.status === 'awaitingRoll') {
+    if (g.trapPending) {
       runAI(gameId);
       return;
     }
@@ -120,7 +112,7 @@ function runAI(gameId) {
     // ⏱️ Atraso dinâmico:
     // - FIM DA RODADA: pausa maior (2s)
     // - Turnos normais: pausa curtinha
-    const nextDelay = () => (g.pendingTableClear ? 2000 : 400);
+    const nextDelay = () => (g.pendingTableClear && !g.trapPending ? 2000 : 400);
 
     // 1 ação por vez do bot: ou compra, ou joga (nunca os dois no mesmo turno)
     const playable = cur.hand.filter((card) => {
@@ -141,16 +133,7 @@ function runAI(gameId) {
     }
 
     const card = playable[0];
-    let targetId = null;
-    if (card.type === 'armadilha') {
-      const targets = g.players.filter((p) => p.id !== cur.id);
-      if (targets.length > 0) {
-        const rnd = Math.floor(Math.random() * targets.length);
-        targetId = targets[rnd].id;
-      }
-    }
-
-    const result = g.playCard(cur.id, card.id, targetId);
+    const result = g.playCard(cur.id, card.id);
     io.to(gameId).emit('update', { state: g.getState(), events: result.events });
     setTimeout(() => runAI(gameId), nextDelay());
   }, AI_TELEGRAPH_MS);
@@ -276,40 +259,21 @@ socket.on('playCard', ({ gameId, playerId, cardId, targetPlayerId }, callback) =
     if (callback) callback(result);
     io.to(gameId).emit('update', { state: game.getState(), events: result.events });
     // Regra: só pausa 2s no fim da rodada. Caso contrário, uma pausa curta.
-    const delay = game.pendingTableClear ? 2000 : 400;
+    const delay = game.pendingTableClear && !game.trapPending ? 2000 : 400;
     setTimeout(() => runAI(gameId), delay);
   });
   
   // 🎲 Rolar o dado quando existe armadilha pendente
-  socket.on('rollDice', ({ gameId, playerId }, callback) => {
+  socket.on('rollDice', ({ gameId }, callback) => {
     const game = games.get(gameId);
-    if (!game) {
-      callback && callback({ error: 'Partida não encontrada.' });
-      return;
-    }
-
-    try {
-      // Identifica o jogador pelo socket atual para evitar travamento em caso
-      // de playerId divergente no client.
-      const result = game.rollTrapDiceBySocket(socket.id);
-      callback && callback(result);
-
-      if (!result?.error) {
-        io.to(gameId).emit('update', { state: game.getState(), events: result.events });
-        // Dá tempo do overlay do dado terminar antes de continuar o turno.
-        setTimeout(() => runAI(gameId), TRAP_UI_DELAY_MS);
-      }
-    } catch (err) {
-      callback && callback({ error: err?.message || 'Erro ao rolar o dado.' });
-    }
+    const player = game?.players.find(p => p.socketId === socket.id);
+    const result = player ? rollDice(game, player.id) : { error: 'Jogador não encontrado.' };
+    callback?.(result);
   });
 
-// Comprar cartas manualmente (caso desejado)
-  
-  // 🎬 ENGINE PRO+: limpar mesa após animação do cliente
   socket.on('clearTable', ({ gameId }) => {
     const game = games.get(gameId);
-    if (!game) return;
+    if (!game?.pendingTableClear || game.trapPending || game.finished) return;
     game.clearTable();
     game.pushLog('CLEAR_TABLE', null, { beforeCurrent: game.currentPlayer()?.id, afterCurrent: game.currentPlayer()?.id });
     io.to(gameId).emit('update', { state: game.getState() });
@@ -332,7 +296,7 @@ socket.on('playCard', ({ gameId, playerId, cardId, targetPlayerId }, callback) =
     callback && callback(result);
     io.to(gameId).emit('update', { state: game.getState() });
     // Regra: só pausa 2s no fim da rodada. Caso contrário, uma pausa curta.
-    const delay = game.pendingTableClear ? 2000 : 400;
+    const delay = game.pendingTableClear && !game.trapPending ? 2000 : 400;
     setTimeout(() => runAI(gameId), delay);
   });
 

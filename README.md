@@ -1,6 +1,6 @@
 # Sequência – Jogo de cartas em rede (React + Node)
 
-Este repositório contém uma implementação básica do jogo de cartas **Sequência**, descrito pelo utilizador, utilizando **React** no front‑end e **Node.js/Express com Socket.IO** no back‑end.  O objetivo é fornecer uma base funcional que permita jogar online em tempo real, com regras implementadass.
+Jogo de cartas para duas a quatro pessoas, com adversários opcionais controlados pelo computador. Vence quem esvaziar a mão após resolver os efeitos da jogada.
 
 ## Como funciona
 
@@ -8,32 +8,19 @@ Este repositório contém uma implementação básica do jogo de cartas **Sequê
 * **Jogadores** – De 2 a 4 participantes podem jogar em cada partida.  O host pode
   optar por preencher lugares vazios com adversários controlados pela IA.  Cada
   jogador (humano ou bot) recebe 8 cartas no início.
-* **Regras de turno** – Em cada volta (sequência), os jogadores jogam uma carta da mão; cartas comuns não podem repetir o tipo já colocado na mesa naquele turno. Cartas especiais podem ser repetidas.
-* **Poção** – Carta coringa que pode ser jogada em cima de qualquer carta comum ou de outra poção.
-* **Armadilha** – O jogador escolhe outro jogador para lançar um dado de seis faces. Se sair 1, 3 ou 5, o alvo compra 3 cartas do monte; se sair 2, 4 ou 6, o jogador que lançou a armadilha compra 2 cartas.
+* **Rodada** – Cada participante joga uma vez, na ordem dos espaços numerados. Quem abre a rodada muda a cada volta. Cartas comuns e armadilhas não podem repetir na mesma rodada. Sem jogada válida, o jogador compra uma carta se houver e passa a vez automaticamente.
+* **Poção** – Pode ser jogada mesmo que já haja outra poção na mesa.
+* **Armadilha** – O próximo jogador na ordem rola o dado. Se sair ímpar, quem rolou compra três cartas. Se sair par, quem lançou a armadilha compra duas. A compra é limitada pelo monte. Se a armadilha era a última carta, a vitória depende do resultado.
 
-O servidor implementa a lógica de jogo, gere as mãos dos jogadores e aplica as regras.  O cliente React conecta‑se via WebSocket e apresenta uma interface simples que mostra a mão do jogador, as cartas na mesa e o turno atual, permitindo escolher uma carta ou alvo de armadilha.
+### Adversários e ritmo
 
-### Jogadores controlados pela IA
+O anfitrião pode incluir até três bots. Cada bot escolhe a primeira carta válida. Quando precisa rolar o dado, espera 2,4 segundos após receber a vez de rolar. A animação dura 1,5 segundo. O servidor mantém o resultado por cinco segundos antes de liberar a mesa. O último resultado continua visível junto à mão.
 
-Esta versão também permite adicionar adversários controlados pelo computador.  Na
-página inicial (Lobby) o host define quantos bots devem participar (de 0 a 4).  Os
-bots jogam automaticamente quando é a sua vez: escolhem a primeira carta válida
-(não repetindo naipes comuns que já estão na mesa) e, no caso da carta
-`armadilha`, seleccionam aleatoriamente um alvo dentre os outros jogadores.  O
-servidor executa as jogadas dos bots e actualiza o estado da partida para todos os
-clientes.
+### Arte e testes
 
-### Adicionando imagens das cartas
+As seis ilustrações ficam em `client/public/assets/reliquias.webp`, em duas linhas de três quadrados. A primeira traz machado, espada e escudo. A segunda traz arco, poção e armadilha. O componente `Card.jsx` define os recortes e as cores.
 
-Se você tiver modelos visuais (imagens) para cada tipo de carta, pode integrá‑los
-à interface React facilmente.  Coloque os arquivos de imagem em
-`client/public/cartas/` com nomes correspondentes aos tipos de carta — por
-exemplo, `machado.png`, `espada.png`, `escudo.png`, `arco.png`, `poção.png` e
-`armadilha.png`.  O componente `Card` utiliza esses ficheiros para renderizar
-as cartas; se alguma imagem não estiver presente, o nome textual da carta será
-exibido como fallback.  Caso deseje outras dimensões ou estilos, ajuste as
-classes CSS definidas em `src/index.css`.
+Execute `node --test server/trap.test.js` a partir da raiz após instalar as dependências. Atualize cliente e servidor juntos para sincronizar as etapas da armadilha.
 
 ## Estrutura do projeto
 
@@ -62,8 +49,8 @@ sequencia/
 
 1. Certifique‑se de ter o Node.js instalado (versão 18 ou superior).
 2. Em dois terminais separados:
-   - `cd sequencia/server && npm install && npm start` – inicia o servidor WebSocket/HTTP na porta 4000.
-   - `cd sequencia/client && npm install && npm run dev` – inicia a aplicação React (Vite) na porta 5173.
+   - `cd server && npm install && npm start` – inicia o servidor WebSocket/HTTP na porta 4000.
+   - `cd client && npm install && npm run dev` – inicia a aplicação React (Vite) na porta 5173.
 3. Abra o navegador em `http://localhost:5173` para criar uma sala de jogo e convidar amigos (todos os clientes devem usar o mesmo ID da sala para participar).
 
 Esta implementação inicial pretende demonstrar a mecânica e pode ser expandida com melhorias visuais, persistência de estado em banco de dados, autenticação, etc.

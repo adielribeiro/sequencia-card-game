@@ -1,39 +1,21 @@
 import React from 'react';
 
-// Mapeamento entre o tipo de carta e o caminho da imagem. As imagens devem ser
-// adicionadas em `public/cartas/` com nomes correspondentes aos tipos. Por
-// exemplo, 'machado.png', 'espada.png', 'escudo.png', 'arco.png', 'poção.png',
-// 'armadilha.png'. Caso a imagem não exista, mostramos o nome textual como
-// fallback.
-// Mapeamento dos tipos para caminhos de imagem. Usamos extensões JPG conforme
-// recomendado nas instruções. Se desejar usar PNG, basta alterar as
-// extensões aqui ou adicionar os arquivos correspondentes.
-const cardImages = {
-  machado: '/assets/machado.jpg',
-  espada: '/assets/espada.jpg',
-  escudo: '/assets/escudo.jpg',
-  arco: '/assets/arco_e_flecha.jpg',
-  'poção': '/assets/pocao.jpg',
-  armadilha: '/assets/armadilha.jpg'
+const art = {
+  machado: ['Machado', '0% 0%', '#ffac43'],
+  espada: ['Espada', '50% 0%', '#64c7ff'],
+  escudo: ['Escudo', '100% 0%', '#32ebcd'],
+  arco: ['Arco', '0% 100%', '#99ee5e'],
+  'poção': ['Poção', '50% 100%', '#df91ff'],
+  armadilha: ['Armadilha', '100% 100%', '#ff765e']
 };
 
-export default function Card({ card, onClick, className = '' }) {
-  const src = cardImages[card.type];
+export default function Card({ card }) {
+  if (!card) return <span className="sq-back" aria-hidden="true"><i>✦</i></span>;
+  const [label, backgroundPosition, color] = art[card.type] || [card.type, '', 'gold'];
   return (
-    <div
-      className={`card-component ${className}`.trim()}
-      onClick={onClick}
-      style={{ cursor: onClick ? 'pointer' : 'default' }}
-    >
-      {src ? (
-        <img
-          src={src}
-          alt={card.type}
-          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-        />
-      ) : (
-        <span>{card.type}</span>
-      )}
-    </div>
+    <span className="sq-card" style={{ '--tint': color }}>
+      <span className="sq-art" style={{ backgroundPosition }} />
+      <strong>{label}</strong>
+    </span>
   );
 }
