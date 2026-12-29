@@ -6,9 +6,7 @@ import './gameboard.css';
 
 const lessons = {
   2:{ title:'Nova rodada', text:'A cada rodada, a mesa fica livre e muda quem começa. Jogue a Espada.', target:'espada' },
-  3:{ title:'Monte', text:'Compre uma carta e passe a vez. Sem jogada, você compra automaticamente se houver cartas.', target:'deck' },
-  4:{ title:'Sua vez', text:'O Arco já está na mesa. Jogue o Escudo.', target:'escudo' },
-  5:{ title:'Última carta', text:'Jogue o Arco para vencer!', target:'arco' }
+  3:{ title:'Última carta', text:'A mesa está livre. Jogue o Escudo para vencer!', target:'escudo' }
 };
 
 function OpponentHand({ count }) {
@@ -111,7 +109,7 @@ function useTrapPresentation(state, replay) {
   } };
 }
 
-export default function GameBoard({ state: incoming, playerId, myAvatar, tutorialFromCampaign, onPlay, onDraw,
+export default function GameBoard({ state: incoming, playerId, myAvatar, tutorialFromCampaign, onPlay,
   onRollDice, onReset, onNext, onRetrySave, onExit, onClearTable, replayMode = false }) {
   const [tip, setTip] = useState(0);
   const state = useTrapPresentation(incoming, replayMode);
@@ -138,6 +136,7 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, tutoria
   const opening = [
     { title:'Sua mão', text:'Você enfrenta três adversários. Vence quem ficar sem cartas primeiro.' },
     { title:'Olhe a mesa', text:`${swordPlayer?.name ?? 'Seu adversário'} já jogou Espada. Até acabar a rodada, você não pode repetir essa carta.` },
+    { title:'Monte', text:'Só se pesca quando nenhuma carta serve. Você compra uma carta automaticamente e passa a vez.' },
     { title:'Poção', text:'Só a Poção pode se repetir. Toque na sua para jogar.', target:'poção' }
   ];
   const guide = training && canAct && (roundCount === 1 ? opening[tip] : lessons[roundCount]);
@@ -193,13 +192,13 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, tutoria
           </div>
           <aside>
             {started &&
-              <button className="sq-deck" data-guide={target === 'deck'} disabled={!canAct || !remainingDeck || (training && target !== 'deck')} onClick={() => onDraw(1)}>
-                <Card/><span>{remainingDeck} no monte</span><b>Comprar 1</b>
-              </button>}
+              <div className="sq-deck">
+                <Card/><span>{remainingDeck} no monte</span>
+              </div>}
           </aside>
         </section>
         <footer>
-          {guide && <div key={guide.text} className={'coach ' + (target === 'deck' ? 'coach-up' : '')} role="status">
+          {guide && <div key={guide.text} className="coach" role="status">
             <small>{guide.title}</small>
             <div>{guide.text}</div>
             {!target && <button className="sq-gold" onClick={() => setTip(t => Math.min(t + 1, opening.length - 1))}>Entendi</button>}

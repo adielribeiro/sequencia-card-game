@@ -65,10 +65,8 @@
 }
 .sq-back i {font:normal 42cqw Georgia;color:var(--gold);text-shadow:0 0 14px #00ceff}
 .sq-back:before {content:'';position:absolute;width:56%;aspect-ratio:1;transform:rotate(45deg);border:2px double #ddb473;background:#101f3a88;z-index:-1}
-.sq .sq-gold,.sq-deck b {background:linear-gradient(#ffe49b,#d68b33);border:1px solid #ffe094;color:#2e160a!important;font-weight:800;border-radius:8px;box-shadow:0 3px #79471e}
-.sq-deck b {padding:.5em .85em}
-.sq-deck:disabled b {background:#221d2c;color:#cbbfbb!important;border-color:#79695c;box-shadow:none}
-.sq-deck:enabled:hover b,.sq-gold:hover {filter:brightness(1.17)}
+.sq .sq-gold {background:linear-gradient(#ffe49b,#d68b33);border:1px solid #ffe094;color:#2e160a!important;font-weight:800;border-radius:8px;box-shadow:0 3px #79471e}
+.sq-gold:hover {filter:brightness(1.17)}
 .sq-card:before {content:'';position:absolute;inset:2.5%;background:linear-gradient(#15131b 50%,color-mix(in srgb,var(--tint) 23%,#080919));border-radius:inherit}
 .sq-art {position:absolute;top:4%;left:5%;width:90%;aspect-ratio:1;border-radius:7% 7% 42% 42%;
   background:url('/assets/reliquias.webp') no-repeat;background-size:300% 200%;
@@ -270,11 +268,10 @@
   align-items:center;gap:4px 12px;white-space:nowrap;
 }
 .sq-deck .sq-back {
-  grid-row:span 2; width:min(14cqh,7cqw,95px);
+  width:min(14cqh,7cqw,95px);
   display:grid; margin:0 0 8px;
 }
-.sq-deck span:not(.sq-back) {align-self:end;text-shadow:0 1px 4px black}
-.sq-deck b {align-self:start}
+.sq-deck span:not(.sq-back) {align-self:center;text-shadow:0 1px 4px black}
 @container (max-aspect-ratio: 1/1) {
   .sq-felt > * {--slot:min(16cqh,16cqw);--fan:min(24cqw,20cqh)}
   .sq-lane[data-seat="top"] {top:18%}
@@ -303,13 +300,11 @@
 @container (max-width: 540px) {
   .sq-player .sq-seat img {display:none!important}
   .sq .sq-deck {font-size:11px}
-  .sq-deck b {padding:7px}
   .sq-slot {font-size:24px}
 }
 @container (max-height: 250px) {
   .sq-felt > * {--slot:18cqh}
   .sq .sq-deck {gap:2px 7px;font-size:11px}
-  .sq-deck b {padding:4px 7px}
   .sq-slot {font-size:23px}
   .sq-deck .sq-back {box-shadow:0 3px #ba9962;margin:0}
 }
@@ -332,15 +327,12 @@
 }
 .sq .coach small {color:#7e4415;font-weight:800;margin-bottom:4px}
 .sq .coach button {margin-top:10px;padding:6px 24px}
-.sq .coach-up:after {top:-10px;bottom:auto;transform:translateX(-50%) rotate(225deg)}
 .sq .coach-die {position:relative;left:auto;bottom:auto;transform:none;width:auto;margin-bottom:18px}
-.sq .sq-hand [data-guide=true] .sq-card,.sq .sq-deck[data-guide=true] {
+.sq .sq-hand [data-guide=true] .sq-card {
   outline:3px solid #fff4a6;outline-offset:3px;box-shadow:0 0 24px #ffaa27;
 }
 .sq:has(.coach) .sq-hand button:disabled:not(.used) {opacity:.65}
 @media(max-height:700px) {
   .sq .coach {font-size:13px;padding:7px 10px;bottom:100%}
-  .sq .coach-up {bottom:auto;position:fixed;top:5px;width:min(400px,60vw)}
-  .sq .coach-up:after {display:none}
   .sq .coach-die {bottom:auto}
 }

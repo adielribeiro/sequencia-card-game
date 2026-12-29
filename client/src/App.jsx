@@ -119,14 +119,6 @@ export default function App() {
   };
 
 
-  const handleDraw = (count) => {
-    socket.emit('draw', { gameId, playerId, count }, (result) => {
-      if (result.error) {
-        alert(result.error);
-      }
-    });
-  };
-
   // Resetar partida (recomeçar com mesmos jogadores)
   const handleReset = () => {
     if (!gameId) return;
@@ -178,7 +170,6 @@ export default function App() {
         myAvatar={myAvatar}
         tutorialFromCampaign={lastMatch?.mode === 'campaign'}
         onPlay={handlePlay}
-        onDraw={handleDraw}
         onRollDice={handleRollDice}
         onReset={handleReset}
         onRetrySave={() => socket.emit('retrySave', { gameId })}

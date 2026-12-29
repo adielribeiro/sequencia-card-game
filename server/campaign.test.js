@@ -51,19 +51,22 @@ test('treino com quatro lugares permite concluir todas as ações sem liberar a 
   const me = game.addPlayer('Teste','local');
   for (let n = 1; n <= game.match.opponents; n++) game.addPlayer('IA '+n,null,true);
   game.startGame();
-  const actions = ['poção','espada','comprar','escudo','arco'];
+  const actions = ['poção','espada','escudo'];
   for (let step = 0; step < 30 && !game.finished; step++) {
     if (game.pendingTableClear) game.clearTable();
     const p = game.currentPlayer();
     const action = p === me ? actions.shift() : p.hand[0].type;
-    if (action === 'comprar') {
-      assert.ok(game.drawForPlayer(me.id).success);
-      game.advanceTurn();
-    } else {
-      const card = p.hand.find(c => c.type === action);
-      assert.ok(card);
-      assert.ok(!game.playCard(p.id,card.id).error);
+    if (p === me) {
+      assert.ok(game.drawForPlayer(me.id).error);
+      if (actions.length === 0) {
+        assert.equal(game.roundCount, 3);
+        assert.equal(game.table.length, 0);
+        assert.equal(me.hand.length, 1);
+      }
     }
+    const card = p.hand.find(c => c.type === action);
+    assert.ok(card);
+    assert.ok(!game.playCard(p.id,card.id).error);
     if (game.trapPending) {
       assert.ok(game.beginTrapRoll(me.id).success);
       game.resolveTrap();
@@ -74,4 +77,33 @@ test('treino com quatro lugares permite concluir todas as ações sem liberar a 
   assert.equal(actions.length,0);
   assert.equal(game.winnerId,me.id);
   assert.equal(wonStage(game),false);
+});
+
+test('a compra automática só ocorre com a mão bloqueada e respeita o monte', async () => {
+  const {default:Game} = await import('./game.js');
+  for (const [types, stock, passes] of [
+    [['espada'], 3, true],
+    [['espada'], 0, true],
+    [['espada', 'escudo'], 3, false],
+    [['poção'], 3, false]
+  ]) {
+    const game = new Game('draw');
+    const first = game.addPlayer('A', 'a');
+    const second = game.addPlayer('B', 'b');
+    game.startGame();
+    game.turnIndex = game.roundStarter = 0;
+    first.hand = [{id:'1',type:types[0]}, {id:'2',type:'arco'}];
+    second.hand = types.map((type,id) => ({id,type}));
+    game.deck.cards.length = stock;
+    assert.ok(!game.playCard(first.id,'1').error);
+    const drawn = passes && stock ? 1 : 0;
+    assert.equal(game.pendingTableClear, passes);
+    assert.equal(second.hand.length, types.length + drawn);
+    assert.equal(game.deck.remaining(), stock - drawn);
+    if (!passes) {
+      assert.ok(game.drawForPlayer(second.id).error);
+      assert.equal(game.deck.remaining(), stock);
+      assert.equal(game.currentPlayer(), second);
+    }
+  }
 });

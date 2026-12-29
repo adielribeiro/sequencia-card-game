@@ -178,8 +178,6 @@ export default class Game {
     this.deck.reset();
     const take = type => this.deck.cards.splice(this.deck.cards.findIndex(c => c.type === type), 1)[0];
     this.players.forEach((player, i) => { player.hand = hands[i].map(take); });
-    // A IA compra duas cartas com o dado par. A terceira é a compra guiada.
-    this.deck.cards.unshift(...['machado', 'espada', 'arco'].map(take));
   }
 
   currentPlayer() {
@@ -397,7 +395,7 @@ export default class Game {
     this._autoDrawAndPassIfStuck(loopGuard + 1);
   }
 
-  // Jogador compra cartas voluntariamente (se o monte ainda tiver)
+  // A compra da vez só ocorre sem jogada. A armadilha tem resolução própria.
   drawForPlayer(playerId, count = 1) {
     if (!this.started || this.finished) return { error: 'Partida inativa.' };
     // Durante armadilha, ninguém compra/joga até resolver.
@@ -415,6 +413,9 @@ export default class Game {
     // Comprar carta conta como ação do turno: só o jogador atual pode.
     if (this.started && !this.finished && playerId !== this.currentPlayer()?.id) {
       return { error: 'Não é a sua vez.' };
+    }
+    if (this.hasPlayableCard(playerId)) {
+      return { error: 'Você tem uma carta para jogar.' };
     }
     const drawn = this.deck.draw(count);
     if (drawn.length === 0) {

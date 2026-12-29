@@ -88,7 +88,6 @@ export default function Replay({ onExit }) {
           playerId={currentState.players?.[0]?.id} 
           onStart={() => {}}
           onPlay={() => {}}
-          onDraw={() => {}}
           onReset={() => {}}
           onExit={onExit}
           events={[]}
