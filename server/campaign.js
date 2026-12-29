@@ -3,7 +3,7 @@ export const BATTLES = 3;
 export const TOTAL = ARENAS * BATTLES;
 
 // A etapa começa em zero. Somente a próxima batalha ou as já vencidas são válidas.
-export function matchSettings({ mode = 'room', arena = 5, stage, opponents }, completed) {
+export function matchSettings({ mode, arena = 5, stage, opponents }, completed) {
   if (mode === 'campaign') {
     if (!Number.isInteger(stage) || stage < 0 || stage >= TOTAL || stage > completed)
       return { error: 'Vença a batalha anterior primeiro.' };
@@ -11,7 +11,7 @@ export function matchSettings({ mode = 'room', arena = 5, stage, opponents }, co
   }
   if (!Number.isInteger(arena) || arena < 0 || arena >= ARENAS)
     return { error: 'Arena inválida.' };
-  if (mode === 'room') return { mode, arena };
+  if (mode === 'tutorial') return { mode, arena:0, opponents:3 };
   if (mode !== 'free' || !Number.isInteger(opponents) || opponents < 1 || opponents > 3)
     return { error: 'Escolha de 1 a 3 adversários.' };
   return { mode, arena, opponents };

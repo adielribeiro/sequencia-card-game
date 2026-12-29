@@ -3,6 +3,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 
+const tutorialSchema = `CREATE TABLE IF NOT EXISTS tutorial_seen (
+  email TEXT PRIMARY KEY REFERENCES accounts(email) ON DELETE CASCADE
+)`;
+const markSeen = 'INSERT INTO tutorial_seen(email) VALUES ($1) ON CONFLICT(email) DO NOTHING';
+const checkSeen = 'SELECT 1 FROM tutorial_seen WHERE email = $1';
+
 const schema = `CREATE TABLE IF NOT EXISTS campaign_progress (
   email TEXT PRIMARY KEY REFERENCES accounts(email) ON DELETE CASCADE,
   completed INTEGER NOT NULL DEFAULT 0 CHECK(completed BETWEEN 0 AND 18)
@@ -24,6 +30,9 @@ export function openAccounts(path) {
     salt BLOB NOT NULL, digest BLOB NOT NULL
   )`);
   db.exec(schema);
+  db.exec(tutorialSchema);
+  const seen = db.prepare(checkSeen.replace('$1', '?'));
+  const mark = db.prepare(markSeen.replace('$1', '?'));
   const find = db.prepare('SELECT * FROM accounts WHERE email = ?');
   const insert = db.prepare('INSERT OR IGNORE INTO accounts VALUES (?, ?, ?, ?, ?)');
   const auth = createAuthenticator(
@@ -32,6 +41,8 @@ export function openAccounts(path) {
   );
   const read = db.prepare('SELECT completed FROM campaign_progress WHERE email = ?');
   const save = db.prepare(advance.replace('$1', '?').replace('$2', '?'));
+  auth.seen = email => !!seen.get(email);
+  auth.markSeen = email => mark.run(email);
   auth.progress = email => read.get(email)?.completed ?? 0;
   auth.advance = (email, completed) => save.run(email, completed);
   return auth;
@@ -45,6 +56,7 @@ export async function postgresAccounts(connectionString) {
     salt BYTEA NOT NULL, digest BYTEA NOT NULL
   )`);
   await pool.query(schema);
+  await pool.query(tutorialSchema);
   const auth = createAuthenticator(
     async email => (await pool.query('SELECT * FROM accounts WHERE email = $1', [email])).rows[0],
     async (...args) => (await pool.query(
@@ -52,6 +64,8 @@ export async function postgresAccounts(connectionString) {
       args
     )).rowCount
   );
+  auth.seen = async email => (await pool.query(checkSeen, [email])).rowCount > 0;
+  auth.markSeen = email => pool.query(markSeen, [email]);
   auth.progress = async email => (await pool.query(
     'SELECT completed FROM campaign_progress WHERE email = $1', [email]
   )).rows[0]?.completed ?? 0;

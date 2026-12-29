@@ -20,10 +20,6 @@ export default function App() {
   const [gameId, setGameId] = useState('');
   const [state, setState] = useState(null);
   const [events, setEvents] = useState([]);
-  const [aiCount, setAiCount] = useState(0);
-
-  // humano + até 3 IAs
-  const MAX_AI = 3;
   const [mode, setMode] = useState('lobby'); // lobby | play | replay
 
   // A sessão pertence à conexão autenticada. Perfis locais não concedem acesso.
@@ -65,8 +61,8 @@ export default function App() {
   }, []);
 
   // Função para juntar‑se a uma partida
-  const handleJoin = (options, aiCountSelected = 0) => {
-    const joinGameId = options.gameId || Math.random().toString(36).slice(2, 10).toUpperCase();
+  const handleJoin = (options) => {
+    const joinGameId = Math.random().toString(36).slice(2, 10).toUpperCase();
     const name = (user?.name || myName || '').trim();
     if (!name) {
       alert('Faça login antes de entrar na partida.');
@@ -77,14 +73,14 @@ export default function App() {
       if (response.error) {
         alert(response.error);
       } else {
-        setLastMatch(response.state.match);
+        if (options.mode === 'tutorial') {
+          setUser(prev => ({ ...prev, tutorialSeen:true }));
+          setLastMatch(options.fromCampaign ? { mode:'campaign' } : null);
+        } else setLastMatch(response.state.match);
         setPlayerId(response.playerId);
         setMyName(name);
         setGameId(joinGameId);
         setState(response.state);
-        // armazenar número de bots desejado pelo host (limitado ao layout)
-        const safeAiCount = Math.max(0, Math.min(MAX_AI, aiCountSelected));
-        setAiCount(safeAiCount);
         setMode('play');
       }
     });
@@ -105,13 +101,6 @@ export default function App() {
     setState(null);
     setEvents([]);
     setMode('lobby');
-  };
-  // Iniciar a partida
-  const handleStart = () => {
-    const safeAiCount = Math.max(0, Math.min(MAX_AI, aiCount));
-    socket.emit('startGame', { gameId, aiCount: safeAiCount }, (result) => {
-      if (result?.error) alert(result.error);
-    });
   };
   // Jogar uma carta
   const handlePlay = (cardId, targetId = null) => {
@@ -187,7 +176,7 @@ export default function App() {
         playerId={playerId}
         myName={myName}
         myAvatar={myAvatar}
-        onStart={handleStart}
+        tutorialFromCampaign={lastMatch?.mode === 'campaign'}
         onPlay={handlePlay}
         onDraw={handleDraw}
         onRollDice={handleRollDice}

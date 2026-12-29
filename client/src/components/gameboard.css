@@ -313,3 +313,34 @@
   .sq-slot {font-size:23px}
   .sq-deck .sq-back {box-shadow:0 3px #ba9962;margin:0}
 }
+
+/* O balão fica fora da área clicável da mão. */
+.sq footer {position:relative}
+.sq .coach {
+  --paper:#fff0ca;
+  position:absolute;z-index:4;
+  bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);
+  width:min(370px,93vw);padding:14px 18px;
+  border-radius:17px;border:2px solid #da9d44;
+  background:var(--paper);color:#322035;text-align:center;
+  box-shadow:0 6px 25px #080312a8; font:600 16px/1.4 system-ui;
+}
+.sq .coach:after {
+  content:'';position:absolute;left:50%;bottom:-10px;width:16px;height:16px;
+  transform:translateX(-50%) rotate(45deg);background:var(--paper);
+  border:solid #da9d44;border-width:0 2px 2px 0;
+}
+.sq .coach small {color:#7e4415;font-weight:800;margin-bottom:4px}
+.sq .coach button {margin-top:10px;padding:6px 24px}
+.sq .coach-up:after {top:-10px;bottom:auto;transform:translateX(-50%) rotate(225deg)}
+.sq .coach-die {position:relative;left:auto;bottom:auto;transform:none;width:auto;margin-bottom:18px}
+.sq .sq-hand [data-guide=true] .sq-card,.sq .sq-deck[data-guide=true] {
+  outline:3px solid #fff4a6;outline-offset:3px;box-shadow:0 0 24px #ffaa27;
+}
+.sq:has(.coach) .sq-hand button:disabled:not(.used) {opacity:.65}
+@media(max-height:700px) {
+  .sq .coach {font-size:13px;padding:7px 10px;bottom:100%}
+  .sq .coach-up {bottom:auto;position:fixed;top:5px;width:min(400px,60vw)}
+  .sq .coach-up:after {display:none}
+  .sq .coach-die {bottom:auto}
+}

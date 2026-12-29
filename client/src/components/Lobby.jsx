@@ -12,7 +12,7 @@ export default function Lobby({ user, onLogout, onJoin, lastMatch }) {
   const [stage, setStage] = useState(next);
   const [freeArena, setFreeArena] = useState(lastMatch?.arena ?? 0);
   const [count, setCount] = useState(lastMatch?.opponents ?? 1);
-  const [code, setCode] = useState('');
+  const tutorial = fromCampaign => onJoin({ mode:'tutorial', fromCampaign });
   const campaign = mode === 'campaign';
   const arena = campaign ? Math.floor(stage / 3) : freeArena;
 
@@ -26,8 +26,8 @@ export default function Lobby({ user, onLogout, onJoin, lastMatch }) {
       <div className="quest-center">
         <small>◆　Sequência　◆</small>
         <h1>{!mode ? 'Escolha o modo' : campaign ? 'Campanha' : 'Modo livre'}</h1>
-        {!mode ? <div className="quest-modes">
-          <button className="scene-6" onClick={() => setMode('campaign')}>
+        {!mode ? <><div className="quest-modes">
+          <button className="scene-6" onClick={() => user.tutorialSeen ? setMode('campaign') : tutorial(true)}>
             <strong>Campanha</strong>
             <span>{completed === total ? 'Concluída' : completed + ' de 18 batalhas vencidas'}</span>
             <progress max={total} value={completed} aria-label="Campanha"/>
@@ -35,7 +35,9 @@ export default function Lobby({ user, onLogout, onJoin, lastMatch }) {
           <button className="scene-2" onClick={() => setMode('free')}>
             <strong>Modo livre</strong><span>6 arenas · 1 a 3 oponentes</span>
           </button>
-        </div> : <>
+        </div>
+          <button className="quest-guide" onClick={() => tutorial(false)}>Tutorial</button>
+        </> : <>
           <div className="quest-map">
             {arenas.map((name, i) => {
               const locked = campaign && i * 3 > completed;
@@ -61,22 +63,6 @@ export default function Lobby({ user, onLogout, onJoin, lastMatch }) {
           </div>
           <button className="quest-play" onClick={() => onJoin(campaign ?
             { mode, stage } : { mode, arena, opponents: count })}>{campaign ? 'Lutar' : 'Jogar'}</button>
-          {!campaign && <details>
-            <summary>Jogar com amigos</summary>
-            <form onSubmit={e => {
-              e.preventDefault();
-              onJoin({ mode:'room', arena, gameId:code.trim(), joinOnly:!!code.trim() },
-                Number(e.currentTarget.elements.bots.value));
-            }}>
-              <input aria-label="Código da sala" placeholder="Código da sala" value={code}
-                maxLength={48} onChange={e => setCode(e.target.value.toUpperCase())}/>
-              <select name="bots" aria-label="IAs na sala" disabled={!!code.trim()}>
-                <option value="0">Sem IA</option><option value="1">1 IA</option>
-                <option value="2">2 IAs</option><option value="3">3 IAs</option>
-              </select>
-              <button>{code.trim() ? 'Entrar' : 'Criar sala'}</button>
-            </form>
-          </details>}
         </>}
       </div>
     </div>

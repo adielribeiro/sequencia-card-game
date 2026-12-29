@@ -43,3 +43,35 @@ test('vitórias repetidas preservam o maior progresso por conta', async () => {
   assert.equal(auth.progress(email), 3);
   assert.equal(auth.progress('outro@example.org'), 0);
 });
+
+test('treino com quatro lugares permite concluir todas as ações sem liberar a campanha', async () => {
+  const {default:Game} = await import('./game.js');
+  const game = new Game('tutorial');
+  game.match = matchSettings({mode:'tutorial'}, 0);
+  const me = game.addPlayer('Teste','local');
+  for (let n = 1; n <= game.match.opponents; n++) game.addPlayer('IA '+n,null,true);
+  game.startGame();
+  const actions = ['poção','espada','comprar','escudo','arco'];
+  for (let step = 0; step < 30 && !game.finished; step++) {
+    if (game.pendingTableClear) game.clearTable();
+    const p = game.currentPlayer();
+    const action = p === me ? actions.shift() : p.hand[0].type;
+    if (action === 'comprar') {
+      assert.ok(game.drawForPlayer(me.id).success);
+      game.advanceTurn();
+    } else {
+      const card = p.hand.find(c => c.type === action);
+      assert.ok(card);
+      assert.ok(!game.playCard(p.id,card.id).error);
+    }
+    if (game.trapPending) {
+      assert.ok(game.beginTrapRoll(me.id).success);
+      game.resolveTrap();
+      assert.equal(game.lastTrapRoll.roll,4);
+      game.finishTrap();
+    }
+  }
+  assert.equal(actions.length,0);
+  assert.equal(game.winnerId,me.id);
+  assert.equal(wonStage(game),false);
+});

@@ -154,6 +154,7 @@ export default class Game {
       player.hand = this.deck.draw(8);
     }
     this.roundStarter = Math.floor(Math.random() * this.players.length);
+    if (this.match?.mode === 'tutorial') this.prepareTutorial();
     this.turnIndex = this.roundStarter;
     this.table = [];
     this.pendingTableClear = false;
@@ -163,6 +164,22 @@ export default class Game {
     this._pendingRoundStarter = null;
     this._pendingRoundInc = false;
     return true;
+  }
+
+  // A ordem das cartas conduz o treino sem alterar as regras das partidas normais.
+  prepareTutorial() {
+    this.roundStarter = 2;
+    const hands = [
+      ['espada', 'poção', 'escudo'],
+      ['arco', 'arco', 'espada', 'machado', 'escudo', 'arco'],
+      ['poção', 'escudo', 'machado', 'espada', 'espada', 'arco'],
+      ['espada', 'armadilha', 'escudo', 'arco', 'escudo', 'machado']
+    ];
+    this.deck.reset();
+    const take = type => this.deck.cards.splice(this.deck.cards.findIndex(c => c.type === type), 1)[0];
+    this.players.forEach((player, i) => { player.hand = hands[i].map(take); });
+    // A IA compra duas cartas com o dado par. A terceira é a compra guiada.
+    this.deck.cards.unshift(...['machado', 'espada', 'arco'].map(take));
   }
 
   currentPlayer() {
@@ -273,7 +290,7 @@ export default class Game {
 
   resolveTrap() {
     if (this.trapPending?.status !== 'rolling') return;
-    const roll = Math.floor(Math.random() * 6) + 1;
+    const roll = this.match?.mode === 'tutorial' ? 4 : Math.floor(Math.random() * 6) + 1;
 
     const trapper = this.players.find(p => p.id === this.trapPending.trapperId);
     const roller = this.players.find(p => p.id === this.trapPending.rollerId);

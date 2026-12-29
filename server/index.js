@@ -178,23 +178,6 @@ function runAI(gameId) {
   return;
 }
 
-function getOrCreateGame(gameId) {
-  if (!games.has(gameId)) {
-    const game = new Game(gameId);
-    games.set(gameId, game);
-  }
-  return games.get(gameId);
-}
-
-
-
-// 📝 Endpoint simples para baixar log
-app.get('/log/:gameId', (req, res) => {
-  const game = games.get(req.params.gameId);
-  if (!game) return res.status(404).send('Game not found');
-  res.json(game.getLogs());
-});
-
 io.on('connection', (socket) => {
   console.log('Novo cliente conectado', socket.id);
   socket.on('authenticate', async (input, reply) => {
@@ -205,6 +188,7 @@ io.on('connection', (socket) => {
       const result = await authenticate(input, socket.handshake.address);
       if (result.user) {
         result.user.completed = await authenticate.progress(result.user.email);
+        result.user.tutorialSeen = await authenticate.seen(result.user.email);
         socket.data.user = result.user;
       }
       reply(result);
@@ -238,30 +222,32 @@ io.on('connection', (socket) => {
     }
     next();
   });
-  // Entrar numa partida existente ou criar nova
-  socket.on('joinGame', (input, callback) => {
+  // Uma sessão por partida. O código nunca permite entrar na partida de outra pessoa.
+  socket.on('joinGame', async (input, callback) => {
     const { gameId, name } = input;
     const settings = matchSettings(input, socket.data.user.completed);
     if (settings.error) return callback(settings);
-    const existing = games.get(gameId);
-    if (existing && (settings.mode !== 'room' || existing.match.mode !== 'room'))
-      return callback({ error: 'Partida privada.' });
-    if (!existing && input.joinOnly) return callback({ error: 'Sala não encontrada.' });
-    const game = getOrCreateGame(gameId);
-    if (!existing) game.match = settings;
+    if (input.joinOnly || games.has(gameId) || socket.data.room)
+      return callback({ error:'Partida indisponível.' });
+    const game = new Game(gameId);
+    game.match = settings;
     const player = game.addPlayer(name, socket.id);
-    if (!player) {
-      callback({ error: 'Não foi possível entrar: partida já começou ou cheia.' });
-      return;
-    }
-    if (settings.mode !== 'room') {
-      for (let i = 1; i <= settings.opponents; i++) game.addPlayer('IA ' + i, null, true);
-      game.startGame();
-      setTimeout(() => runAI(gameId), 400);
-    }
+    for (let i = 1; i <= settings.opponents; i++) game.addPlayer('IA ' + i, null, true);
+    game.startGame();
+    games.set(gameId, game);
     socket.data.room = gameId;
+    if (settings.mode === 'tutorial' && !socket.data.user.tutorialSeen) {
+      try {
+        await authenticate.markSeen(socket.data.user.email);
+        socket.data.user.tutorialSeen = true;
+      } catch {
+        if (games.get(gameId) === game) endGame(gameId);
+        return callback({ error:'Falha ao abrir o tutorial. Tente novamente.' });
+      }
+    }
+    if (games.get(gameId) !== game) return;
     callback({ playerId: player.id, state: game.getState(player.id) });
-    broadcast(game);
+    setTimeout(() => runAI(gameId), 400);
   });
 
   socket.on('retrySave', ({ gameId }) => {
@@ -272,82 +258,19 @@ io.on('connection', (socket) => {
     }
   });
 
-  // Sair de uma partida sem derrubar o socket (voltar ao lobby)
-  socket.on('leaveGame', ({ gameId }, callback) => {
-    const game = games.get(gameId);
-    if (!game) {
-      callback && callback({ ok: true });
-      return;
-    }
-
-    const before = game.players.length;
-    game.removePlayerBySocket(socket.id);
+  function endGame(gameId) {
+    clearTimeout(aiTimers.get(gameId)?.t);
+    aiTimers.delete(gameId);
+    games.delete(gameId);
     socket.data.room = null;
+  }
 
-    if (before !== game.players.length) {
-      broadcast(game);
-    }
-
-    // Se a partida ficou vazia, limpa da memória
-    if (!game.players.some(p => !p.isAI)) {
-      games.delete(gameId);
-    }
-
-    callback && callback({ ok: true });
+  socket.on('leaveGame', ({ gameId }, callback) => {
+    endGame(gameId);
+    callback?.({ ok:true });
   });
-  // Sinalizar pronto (opcional)
-  socket.on('ready', ({ gameId, playerId }) => {
-    const game = games.get(gameId);
-    if (!game) return;
-    game.setPlayerReady(playerId);
-    broadcast(game);
-  });
-  // Iniciar a partida
-  /**
-   * Inicia a partida. O host pode informar quantos bots devem participar através do
-   * parâmetro `aiCount`. Bots serão adicionados antes da distribuição das cartas.
-   */
-  socket.on('startGame', ({ gameId, aiCount = 0 }, callback) => {
-    const game = games.get(gameId);
-    if (!game) {
-      callback && callback({ error: 'Partida não encontrada.' });
-      return;
-    }
 
-    // Se ainda não começou, podemos adicionar bots antes de iniciar
-    if (!game.started) {
-      // O tabuleiro suporta até 4 jogadores (humano + 3 IAs)
-      aiCount = Math.max(0, Math.min(aiCount, 3));
-
-      const availableSlots = 4 - game.players.length;
-      const botsToAdd = Math.min(aiCount, availableSlots);
-
-      for (let i = 0; i < botsToAdd; i++) {
-        const botName = `IA ${i + 1}`;
-        game.addPlayer(botName, null, true);
-      }
-    }
-
-    const ok = game.startGame();
-    if (!ok) {
-      // Motivos comuns: já começou ou não tem jogadores suficientes
-      const msg = game.started
-        ? 'A partida já foi iniciada.'
-        : 'Para iniciar é preciso pelo menos 2 jogadores. Abra outra aba ou selecione IAs no lobby.';
-      callback && callback({ error: msg });
-      io.to(socket.id).emit('errorMessage', { error: msg });
-      return;
-    }
-
-    callback && callback({ ok: true });
-
-    // notificar clientes e acionar IAs se for o caso
-    broadcast(game);
-    // Pequena pausa para o jogador ver o início antes da IA agir
-    setTimeout(() => runAI(gameId), 400);
-  });
-  // Jogar carta
-socket.on('playCard', ({ gameId, playerId, cardId, targetPlayerId }, callback) => {
+  socket.on('playCard', ({ gameId, playerId, cardId, targetPlayerId }, callback) => {
     const game = games.get(gameId);
     if (!game) {
       callback && callback({ error: 'Partida não encontrada.' });
@@ -412,21 +335,8 @@ socket.on('playCard', ({ gameId, playerId, cardId, targetPlayerId }, callback) =
     // acionar IAs caso o primeiro seja IA
     setTimeout(() => runAI(gameId), 400);
   });
-  // Desconexão
   socket.on('disconnect', () => {
-    console.log('Cliente desconectado', socket.id);
-    // Remover jogador de todas as partidas
-    games.forEach((game, id) => {
-      const before = game.players.length;
-      game.removePlayerBySocket(socket.id);
-      if (!game.players.some(p => !p.isAI)) {
-        games.delete(id);
-        return;
-      }
-      if (before !== game.players.length) {
-        broadcast(game);
-      }
-    });
+    if (socket.data.room) endGame(socket.data.room);
   });
 });
 

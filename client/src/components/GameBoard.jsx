@@ -4,6 +4,18 @@ import Fullscreen from './Fullscreen.jsx';
 import { AvatarImg } from './avatars.jsx';
 import './gameboard.css';
 
+const opening = [
+  { title:'Sua mão', text:'Você enfrenta três adversários. Vence quem ficar sem cartas primeiro.' },
+  { title:'Olhe a mesa', text:'A IA 3 já jogou Espada. Até acabar a rodada, você não pode repetir essa carta.' },
+  { title:'Poção', text:'Só a Poção pode se repetir. Toque na sua para jogar.', target:'poção' }
+];
+const lessons = {
+  2:{ title:'Nova rodada', text:'A cada rodada, a mesa fica livre e muda quem começa. Jogue a Espada.', target:'espada' },
+  3:{ title:'Monte', text:'Compre uma carta e passe a vez. Sem jogada, você compra automaticamente se houver cartas.', target:'deck' },
+  4:{ title:'Sua vez', text:'O Arco já está na mesa. Jogue o Escudo.', target:'escudo' },
+  5:{ title:'Última carta', text:'Jogue o Arco para vencer!', target:'arco' }
+};
+
 function OpponentHand({ count }) {
   const middle = (count - 1) / 2;
   const step = Math.min(36, 235 / Math.max(1, count - 1));
@@ -41,12 +53,14 @@ function Trap({ state, id, onRoll, replay }) {
           <div className="sq-die" aria-hidden="true">{'⚀⚁⚂⚃⚄⚅'[roll.roll - 1]}</div>
           <p>{roller} tirou {roll.roll} · {roll.roll % 2 ? 'Ímpar' : 'Par'}</p>
           <h2>{outcome(roll, id)}</h2>
+          {state.match?.mode === 'tutorial' && <p>Deu par. Quem armou a armadilha comprou duas cartas.</p>}
           <div className="sq-progress" />
         </> : trap.status === 'rolling' ? <>
           <div className="sq-die rolling" aria-hidden="true">⚄</div>
           <h2>{roller} está rolando o dado…</h2>
         </> : <>
           <h2>{trapper} armou a armadilha</h2>
+          {state.match?.mode === 'tutorial' && <div className="coach coach-die">Quem joga depois da armadilha rola o dado. Neste treino, vai sair 4.</div>}
           <p>Ímpar · {roller} compra 3 cartas<br/>Par · {trapper} compra 2 cartas</p>
           {trap.rollerId === id && !replay
             ? <button autoFocus className="sq-gold" onClick={onRoll}>Rolar o dado</button>
@@ -102,8 +116,9 @@ function useTrapPresentation(state, replay) {
   } };
 }
 
-export default function GameBoard({ state: incoming, playerId, myAvatar, onStart, onPlay, onDraw,
+export default function GameBoard({ state: incoming, playerId, myAvatar, tutorialFromCampaign, onPlay, onDraw,
   onRollDice, onReset, onNext, onRetrySave, onExit, onClearTable, replayMode = false }) {
+  const [tip, setTip] = useState(0);
   const state = useTrapPresentation(incoming, replayMode);
   const { players = [], table = [], started, winnerId, remainingDeck, trapPending,
     pendingTableClear, lastTrapRoll, roundCount } = state || {};
@@ -122,9 +137,13 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, onStart
   if (!me) return null;
   const { mode, arena = 5, stage } = state.match || {};
   const campaign = mode === 'campaign';
+  const training = mode === 'tutorial';
+  const guide = training && canAct && (roundCount === 1 ? opening[tip] : lessons[roundCount]);
+  const target = guide?.target;
+  const exitLabel = tutorialFromCampaign ? 'Ir para a campanha' : 'Voltar ao menu';
   const victory = campaign && winnerId === playerId;
   const label = campaign ? `Arena ${arena + 1} · Batalha ${stage % 3 + 1}`
-    : mode === 'free' ? `Arena ${arena + 1}` : `Sala ${state.id}`;
+    : mode === 'free' ? `Arena ${arena + 1}` : training ? 'Tutorial' : 'Sequência';
   // Os lugares acompanham o observador. Só a numeração gira a cada rodada.
   const mineIndex = players.indexOf(me);
   const order = players.slice(mineIndex).concat(players.slice(0, mineIndex));
@@ -145,8 +164,8 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, onStart
           <div className="sq-turn" role="status"><small>Rodada {roundCount}</small>{status}</div>
           <nav>
             <Fullscreen />
-            {!replayMode && started && <button onClick={() => window.confirm('Reiniciar a partida para todos?') && onReset()}>Reiniciar</button>}
-            <button onClick={onExit}>Sair</button>
+            {!training && !replayMode && started && <button onClick={() => window.confirm('Reiniciar a partida?') && onReset()}>Reiniciar</button>}
+            <button onClick={onExit}>{training ? 'Pular' : 'Sair'}</button>
           </nav>
         </header>
         <section className="sq-felt" aria-label="Mesa">
@@ -171,13 +190,18 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, onStart
             })}
           </div>
           <aside>
-            {!started ? <button className="sq-gold" disabled={replayMode} onClick={onStart}>Iniciar</button> :
-              <button className="sq-deck" disabled={!canAct || !remainingDeck} onClick={() => onDraw(1)}>
+            {started &&
+              <button className="sq-deck" data-guide={target === 'deck'} disabled={!canAct || !remainingDeck || (training && target !== 'deck')} onClick={() => onDraw(1)}>
                 <Card/><span>{remainingDeck} no monte</span><b>Comprar 1</b>
               </button>}
           </aside>
         </section>
         <footer>
+          {guide && <div key={guide.text} className={'coach ' + (target === 'deck' ? 'coach-up' : '')} role="status">
+            <small>{guide.title}</small>
+            <div>{guide.text}</div>
+            {!target && <button className="sq-gold" onClick={() => setTip(t => Math.min(t + 1, opening.length - 1))}>Entendi</button>}
+          </div>}
           <div className="sq-line">
             <b>{replayMode ? 'Mão oculta' : 'Sua mão'} · {me.handCount ?? me.hand.length}</b>
             {lastTrapRoll && !trapPending && <span>Dado {lastTrapRoll.roll} · {outcome(lastTrapRoll, playerId)}</span>}
@@ -193,7 +217,7 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, onStart
               const blocked = card.type !== 'poção' && table.some(c => c.type === card.type);
               const hint = blocked ? 'Já está na mesa' : card.type === 'armadilha' ?
                 'Armadilha para ' + next.name : card.type === 'poção' ? 'Poção · pode repetir' : card.type;
-              return <button key={card.id} style={fan} disabled={!canAct || blocked}
+              return <button key={card.id} style={fan} data-guide={target === card.type} disabled={!canAct || blocked || (training && target !== card.type)}
                 className={blocked ? 'used' : ''} title={hint} aria-label={hint}
                 onClick={() => onPlay(card.id)}><Card card={card}/></button>;
             })}
@@ -202,16 +226,16 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, onStart
       </div>
       {trapPending && !winnerId && <Trap state={state} id={playerId} onRoll={onRollDice} replay={replayMode}/>}
       {winnerId && <div className="sq-shade"><div className="sq-dialog">
-        <small>{campaign ? label : "Fim de jogo"}</small>
+        <small>{training ? 'Tutorial concluído' : campaign ? label : 'Fim de jogo'}</small>
         <h2>{winnerId === playerId ? 'Você' : players.find(p => p.id === winnerId)?.name} venceu!</h2>
-        {!replayMode && (victory ?
+        {!training && !replayMode && (victory ?
           state.saving ? <p role="status">Salvando vitória…</p> :
           state.saveError ? <><p role="alert">Não foi possível salvar a vitória.</p>
             <button onClick={onRetrySave}>Tentar salvar de novo</button></> :
           stage === 17 ? <p>Campanha concluída! 18 de 18 vitórias.</p> :
           <button className="sq-gold" onClick={onNext}>{stage % 3 === 2 ? 'Próxima arena' : 'Próxima batalha'}</button>
           : <button className="sq-gold" onClick={onReset}>{campaign ? 'Tentar de novo' : 'Jogar de novo'}</button>)}
-        <button disabled={state.saving} onClick={onExit}>Sair</button>
+        <button className={training ? 'sq-gold' : ''} disabled={state.saving} onClick={onExit}>{training ? exitLabel : 'Sair'}</button>
       </div></div>}
     </main>
   );
