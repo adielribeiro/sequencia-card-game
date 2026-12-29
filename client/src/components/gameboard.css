@@ -173,8 +173,9 @@
     background:radial-gradient(ellipse,#ff9b343d,#ff54001a 40%,transparent 70%);
     animation:arena-flame 2.8s ease-in-out infinite alternate;
   }
-  .sq::before {left:0}
-  .sq::after {right:0;animation-delay:-1.7s}
+  /* A luz cresce para dentro da arena sem provocar rolagem horizontal. */
+  .sq::before {left:0;transform-origin:left center}
+  .sq::after {right:0;transform-origin:right center;animation-delay:-1.7s}
 }
 @keyframes arena-flame {
   0%,60% {opacity:.35;transform:scale(.93)}
