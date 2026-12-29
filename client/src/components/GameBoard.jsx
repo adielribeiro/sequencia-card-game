@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { fitsTable } from '../../../server/game.js';
 import { BATTLES, TOTAL } from '../../../server/campaign.js';
+import { useClock } from '../useClock.js';
+import { rumble } from '../archPad.js';
 import Card from './Card.jsx';
 import Fullscreen from './Fullscreen.jsx';
 import { AvatarImg } from './avatars.jsx';
@@ -118,7 +120,7 @@ function useTrapPresentation(state, replay) {
   } };
 }
 
-export default function GameBoard({ state: incoming, playerId, myAvatar, temporary, tutorialFromCampaign, onPlay, onDraw,
+export default function GameBoard({ state: incoming, paused, playerId, myAvatar, temporary, tutorialFromCampaign, onPlay, onDraw,
   onRollDice, onReset, onNext, onRetrySave, onExit, onClearTable, replayMode = false }) {
   const [tip, setTip] = useState(0);
   const state = useTrapPresentation(incoming, replayMode);
@@ -130,11 +132,10 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, tempora
   const live = started && !winnerId && !trapPending && !clearing;
   const canAct = live && me?.isCurrent && !replayMode;
 
+  useClock(clearing && !replayMode ? state : null,2000,paused,onClearTable);
   useEffect(() => {
-    if (!clearing || replayMode) return;
-    const timer = setTimeout(onClearTable, 2000);
-    return () => clearTimeout(timer);
-  }, [clearing, replayMode, onClearTable]);
+    if (trapPending?.status === 'result' && lastTrapRoll?.drawPlayerId === playerId && lastTrapRoll.count) rumble(true);
+  }, [trapPending?.status,lastTrapRoll,playerId]);
 
   if (!me) return null;
   const { mode, arena = 5, stage } = state.match || {};
@@ -227,6 +228,7 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, tempora
             {!target && <button className="sq-gold" onClick={() => setTip(t => Math.min(t + 1, opening.length - 1))}>Entendi</button>}
           </div>}
           <div className="sq-line">
+            <small className="pad-guide">Start · Pausa</small>
             <b>{replayMode ? 'Mão oculta' : 'Sua mão'} · {me.handCount ?? me.hand.length}</b>
             {lastTrapRoll && !trapPending && <span>Dado {lastTrapRoll.roll} · {outcome(lastTrapRoll, playerId)}</span>}
           </div>
@@ -240,7 +242,7 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, tempora
               };
               const blocked = !fitsTable(card, table);
               const hint = blocked ? card.type + ' · já está na mesa' : card.type === 'armadilha' ?
-                'Armadilha para ' + next.name : card.type === 'poção' ? 'Poção · pode repetir' : card.type;
+                'Armadilha para ' + next.name : card.type === 'poção' ? 'Poção · pode repetir' : card.type[0].toUpperCase() + card.type.slice(1);
               return <button key={card.id} style={fan} data-guide={target === card.type} disabled={!canAct || blocked || (guide && target !== card.type)}
                 className={blocked ? 'used' : ''} title={hint} aria-label={hint}
                 onClick={() => onPlay(card.id)}><Card card={card}/></button>;

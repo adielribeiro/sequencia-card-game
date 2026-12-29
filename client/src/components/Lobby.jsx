@@ -20,12 +20,13 @@ export default function Lobby({ user, onEdit, onJoin, lastMatch }) {
   return <main className="quest">
     <div className="quest-body">
       <header>
-        {mode ? <button onClick={() => setMode('')}>← Voltar</button> :
+        {mode ? <button data-back onClick={() => setMode('')}>← Voltar</button> :
           <span><AvatarImg avatarKey={user.avatar || 'mage'} alt=""/><b>{user.name}</b></span>}
         <button onClick={onEdit}>Editar apelido</button>
       </header>
       {user.temporary && <p role="alert">Seu navegador bloqueou o salvamento. O progresso só vale nesta sessão.</p>}
       <div className="quest-center">
+        <small className="pad-guide">Select · Controle</small>
         <small>◆　Sequência　◆</small>
         <h1>{!mode ? 'Escolha o modo' : campaign ? 'Campanha' : 'Modo livre'}</h1>
         {!mode ? <><div className="quest-modes">

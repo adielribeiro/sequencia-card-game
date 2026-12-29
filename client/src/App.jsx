@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { useController } from './useController.js';
+import { useClock } from './useClock.js';
 import Lobby from './components/Lobby.jsx';
 import GameBoard from './components/GameBoard.jsx';
 import Nickname from './components/Auth.jsx';
@@ -18,14 +20,22 @@ function Match({ game, user, fromCampaign, onWin, onStart, onExit }) {
     setState(snapshot());
   }
 
+  const [pause,setPause] = useState(null);
+  const action = automaticAction(game);
+  useClock(state,action?.delay,!!pause,() => update(action.run));
   useEffect(() => {
-    const action = automaticAction(game);
-    if (!action) return;
-    const timer = setTimeout(() => update(action.run), action.delay);
-    return () => clearTimeout(timer);
-  }, [game, state]);
+    const stop = () => setPause('Pausa');
+    const info = event => setPause(event.detail);
+    window.addEventListener('sq-pause',stop);
+    window.addEventListener('sq-info',info);
+    return () => {
+      window.removeEventListener('sq-pause',stop);
+      window.removeEventListener('sq-info',info);
+    };
+  },[]);
 
-  return <GameBoard state={state} playerId={id} myAvatar={user.avatar}
+  return <><div className="match-view" inert={pause ? '' : undefined}>
+    <GameBoard paused={!!pause} state={state} playerId={id} myAvatar={user.avatar}
     temporary={user.temporary} tutorialFromCampaign={fromCampaign}
     onDraw={() => update(() => game.drawAndPass(id))}
     onPlay={card => update(() => game.playCard(id, card))}
@@ -33,10 +43,26 @@ function Match({ game, user, fromCampaign, onWin, onStart, onExit }) {
     onClearTable={() => update(() => game.clearTable())}
     onReset={() => onStart(game.match)}
     onNext={() => onStart({ mode:'campaign', stage:game.match.stage + 1 })}
-    onExit={onExit}/>;
+    onExit={onExit}/></div>
+    {pause && <div className="sq-shade pad-pause sq" role="dialog" aria-modal="true" aria-label={pause}>
+      <div className="sq-dialog">
+        <h2>{pause}</h2>
+        {pause === 'Pausa' ? <p>Direcional · escolher　 A · confirmar<br/>X · pescar　 Y · ver carta<br/>Select · configurar controle</p> :
+          <p>{pause.startsWith('Armadilha') ? 'O próximo jogador rola o dado. Se sair ímpar, ele compra três cartas. Se sair par, você compra duas.' :
+            pause.startsWith('Poção') ? 'Você pode jogar uma Poção mesmo com outra na mesa.' :
+            'Esta carta só pode aparecer uma vez por rodada.'}</p>}
+        <button autoFocus className="sq-gold pad-resume" onClick={() => setPause(null)}>Continuar</button>
+        {pause === 'Pausa' && <>
+          {game.match.mode !== 'tutorial' && <button onClick={() => onStart(game.match)}>Reiniciar</button>}
+          <button onClick={onExit}>Sair da partida</button>
+        </>}
+      </div>
+    </div>}
+  </>;
 }
 
 export default function App() {
+  useController();
   const [user, setUser] = useState(loadProfile);
   const [editing, setEditing] = useState(false);
   const [showSplash, setShowSplash] = useState(true);

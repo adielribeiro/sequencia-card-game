@@ -9,3 +9,18 @@ body { margin:0; background:#100e17; color:#eef2ff; font-family:system-ui,sans-s
   overflow:hidden;
 }
 .appContainer { position:relative; display:flex; flex-direction:column }
+
+.match-view {height:100%;min-height:0}
+.sq.pad-pause {position:fixed;z-index:20;background:#05070ce6}
+.match-view[inert] .sq-progress,.match-view[inert] .sq-die {animation-play-state:paused}
+[data-pad] :is(.quest,.sq) :is(button,input):focus {
+  outline:3px solid #ffe293;outline-offset:3px;box-shadow:0 0 14px #ffbf53b0
+}
+[data-pad] .sq .sq-hand button:focus {outline:none;box-shadow:none;z-index:5}
+[data-pad] .sq .sq-hand button:focus .sq-card {
+  transform:translateY(-13%) scale(1.07);outline:3px solid #fff4ad;filter:drop-shadow(0 0 9px #ffba43)
+}
+.sq .pad-guide,.quest .pad-guide {display:none}
+[data-pad] .quest .pad-guide {display:block;letter-spacing:.1em;margin-bottom:6px}
+[data-pad] .sq .pad-guide {display:block;order:2;letter-spacing:.04em;white-space:nowrap}
+@media(max-width:650px){[data-pad] .sq .pad-guide {display:none}}

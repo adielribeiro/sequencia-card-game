@@ -9,7 +9,11 @@ export default function SplashScreen({ onSkip }) {
   useEffect(() => {
     // Aguarda a imagem antes da animação, com limite para conexões lentas.
     const timeout = setTimeout(onSkip, phase === 'loading' ? 4000 : 2400);
-    return () => clearTimeout(timeout);
+    window.addEventListener('sq-skip',onSkip);
+    return () => {
+      clearTimeout(timeout);
+      window.removeEventListener('sq-skip',onSkip);
+    };
   }, [phase, onSkip]);
 
   return (

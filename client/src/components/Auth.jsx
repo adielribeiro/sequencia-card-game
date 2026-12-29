@@ -21,7 +21,7 @@ export default function Nickname({ user, onSave, onCancel }) {
           </button>)}
       </div>
       <button className="quest-play" type="submit" disabled={!name.trim()}>{user ? 'Salvar' : 'Continuar'}</button>
-      {user && <button type="button" onClick={onCancel}>Cancelar</button>}
+      {user && <button data-back type="button" onClick={onCancel}>Cancelar</button>}
     </form>
   </main>;
 }

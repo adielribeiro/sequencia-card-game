@@ -63,3 +63,9 @@ node tools/balance.mjs
 O simulador compara 10 mil pares de partidas por tamanho de mesa com a mesma sequência de embaralhamento e rolagens em cada par. O cenário fixo substitui o resultado do sorteio pelo primeiro assento. Os bots usam a primeira carta válida.
 
 Na abertura, o jogo remove apenas o perfil local `sequencia.solo.v1`. A versão v2 começa sem apelido, com o tutorial disponível e zero vitórias. Os próximos acessos mantêm o perfil v2.
+
+## Controle
+
+Use o direcional ou analógico esquerdo para navegar. A (×) confirma, joga a carta destacada ou rola o dado. B (○) volta. X (□) pesca quando a mão está bloqueada. Y (△) mostra os detalhes da carta. LB e RB alternam entre arenas liberadas. Start abre a pausa. Select permite trocar botões e restaurar o padrão.
+
+Para editar o apelido, confirme sobre o campo. No teclado virtual, X apaga, Start conclui e B cancela. A vibração depende do controle e do navegador.
