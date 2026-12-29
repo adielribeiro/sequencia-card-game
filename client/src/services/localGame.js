@@ -1,7 +1,15 @@
 import Game, { fitsTable } from '../../../server/game.js';
 import { enemies, matchSettings, TOTAL } from '../../../server/campaign.js';
 
-const KEY = 'sequencia.solo.v1';
+const KEY = 'sequencia.solo.v2';
+
+export function removeLegacyProfile() {
+  try {
+    localStorage.removeItem('sequencia.solo.v1');
+  } catch {
+    // Mesmo com o armazenamento bloqueado, o jogo só consulta o perfil v2.
+  }
+}
 
 export function loadProfile() {
   try {

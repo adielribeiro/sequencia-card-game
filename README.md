@@ -51,7 +51,7 @@ Com Node.js 24, rode `cd client && npm ci && npm run dev` e abra `http://localho
 
 ## Perfil local
 
-O navegador armazena um perfil em `sequencia.solo.v1` (apelido, avatar, tutorial visto e total de batalhas vencidas). O perfil fica no dispositivo e navegador atuais. Limpar os dados do site apaga esse progresso. Contas antigas do servidor não são importadas pelo apelido. O servidor legado continua no repositório para os testes de compatibilidade.
+O navegador armazena um perfil em `sequencia.solo.v2` (apelido, avatar, tutorial visto e total de batalhas vencidas). O perfil fica no dispositivo e navegador atuais. Limpar os dados do site apaga esse progresso. Contas antigas do servidor não são importadas pelo apelido. O servidor legado continua no repositório para os testes de compatibilidade.
 
 Após instalar as dependências de client e server, rode na raiz:
 
@@ -61,3 +61,5 @@ node tools/balance.mjs
 ```
 
 O simulador compara 10 mil pares de partidas por tamanho de mesa com a mesma sequência de embaralhamento e rolagens em cada par. O cenário fixo substitui o resultado do sorteio pelo primeiro assento. Os bots usam a primeira carta válida.
+
+Na abertura, o jogo remove apenas o perfil local `sequencia.solo.v1`. A versão v2 começa sem apelido, com o tutorial disponível e zero vitórias. Os próximos acessos mantêm o perfil v2.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadProfile, saveProfile, automaticAction, createMatch } from './src/services/localGame.js';
+import { removeLegacyProfile, loadProfile, saveProfile, automaticAction, createMatch } from './src/services/localGame.js';
 import { wonStage } from '../server/campaign.js';
 
 test('apelido, avatar, tutorial e vitórias persistem mesmo após editar o perfil', t => {
@@ -170,4 +170,30 @@ test('todas as etapas terminam sem perder cartas nem pular turnos', t => {
     assert.equal(game.currentPlayer().id,game.winnerId);
     assert.equal(game.currentPlayer().hand.length,0);
   }
+});
+
+test('reset da versão antiga preserva o novo perfil e outros dados do navegador', t => {
+  const legacy = JSON.stringify({name:'Lua',avatar:'archer',completed:18,tutorialSeen:true});
+  const data = new Map([['sequencia.solo.v1',legacy],['outro.jogo','ok']]);
+  const original = Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:key=>data.get(key) ?? null,
+    setItem:(key,value)=>data.set(key,value),
+    removeItem:key=>data.delete(key)
+  }});
+  t.after(()=>{
+    if (original) Object.defineProperty(globalThis,'localStorage',original);
+    else delete globalThis.localStorage;
+  });
+  removeLegacyProfile();
+  assert.equal(data.has('sequencia.solo.v1'),false);
+  assert.equal(loadProfile(),null);
+  const user = saveProfile({name:'Sol',avatar:'mage'});
+  assert.equal(user.completed,0);
+  assert.equal(user.tutorialSeen,false);
+  saveProfile({...user,completed:1,tutorialSeen:true});
+  data.set('sequencia.solo.v1',legacy); // Uma aba antiga ainda estava aberta.
+  removeLegacyProfile();
+  assert.deepEqual(loadProfile(),{name:'Sol',avatar:'mage',completed:1,tutorialSeen:true});
+  assert.equal(data.get('outro.jogo'),'ok');
 });
