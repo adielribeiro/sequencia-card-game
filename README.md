@@ -14,7 +14,7 @@ Ao abrir a campanha pela primeira vez, o jogador recebe um treino curto contra t
 
 ### Adversários e ritmo
 
-Cada bot escolhe a primeira carta válida. Quando precisa rolar o dado, espera 2,4 segundos após receber a vez de rolar. A animação dura 1,5 segundo. O jogo mantém o resultado por cinco segundos antes de liberar a mesa. O resultado fica junto à mão até o fim da rodada. A mesa mostra quem pescou ou passou. O adversário espera 1,2 segundo antes de jogar ou pescar. Sem jogada e sem cartas no monte, a vez passa após 1,6 segundo.
+Cada bot escolhe a primeira carta válida. Quando precisa rolar o dado, espera 2,4 segundos após receber a vez de rolar. A animação dura 1,5 segundo. O resultado fecha automaticamente em cinco segundos. Para continuar antes, selecione **Pular** após a rolagem. O resultado fica junto à mão até o fim da rodada. A mesa mostra quem pescou ou passou. O adversário espera 1,2 segundo antes de jogar ou pescar. Sem jogada e sem cartas no monte, a vez passa após 1,6 segundo.
 
 ### Arte e testes
 

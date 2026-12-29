@@ -43,7 +43,7 @@ function outcome(roll, id) {
     (partial ? ' O monte acabou.' : '');
 }
 
-function Trap({ state, id, onRoll, replay }) {
+function Trap({ state, id, onRoll, onSkipResult, replay }) {
   const { trapPending: trap, lastTrapRoll: roll, players } = state;
   const name = key => key === id ? 'Você' : players.find(p => p.id === key)?.name || 'Jogador';
   const roller = name(trap.rollerId);
@@ -58,6 +58,9 @@ function Trap({ state, id, onRoll, replay }) {
           <p>{roller} tirou {roll.roll} · {roll.roll % 2 ? 'Ímpar' : 'Par'}</p>
           <h2>{outcome(roll, id)}</h2>
           {state.match?.mode === 'tutorial' && <p>Deu par. Quem armou a armadilha comprou duas cartas.</p>}
+          {!replay && onSkipResult && (
+            <button type="button" className="sq-gold sq-skip" autoFocus onClick={onSkipResult}>Pular</button>
+          )}
           <div className="sq-progress" />
         </> : trap.status === 'rolling' ? <>
           <div className="sq-die rolling" aria-hidden="true">⚄</div>
@@ -121,7 +124,7 @@ function useTrapPresentation(state, replay) {
 }
 
 export default function GameBoard({ state: incoming, paused, playerId, myAvatar, temporary, tutorialFromCampaign, onPlay, onDraw,
-  onRollDice, onReset, onNext, onRetrySave, onExit, onClearTable, replayMode = false }) {
+  onRollDice, onSkipResult, onReset, onNext, onRetrySave, onExit, onClearTable, replayMode = false }) {
   const [tip, setTip] = useState(0);
   const state = useTrapPresentation(incoming, replayMode);
   const { players = [], table = [], started, winnerId, remainingDeck, trapPending,
@@ -250,7 +253,7 @@ export default function GameBoard({ state: incoming, paused, playerId, myAvatar,
           </div></div>
         </footer>
       </div>
-      {trapPending && !winnerId && <Trap state={state} id={playerId} onRoll={onRollDice} replay={replayMode}/>}
+      {trapPending && !winnerId && <Trap state={state} id={playerId} onRoll={onRollDice} onSkipResult={onSkipResult} replay={replayMode}/>}
       {winnerId && <div className="sq-shade"><div className="sq-dialog" role="dialog" aria-modal="true" aria-labelledby="winner">
         <small>{training ? 'Tutorial concluído' : campaign ? label : 'Fim de jogo'}</small>
         <h2 id="winner">{winnerId === playerId ? 'Você' : players.find(p => p.id === winnerId)?.name} venceu!</h2>

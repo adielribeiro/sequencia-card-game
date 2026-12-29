@@ -40,6 +40,9 @@ function Match({ game, user, fromCampaign, onWin, onStart, onExit }) {
     onDraw={() => update(() => game.drawAndPass(id))}
     onPlay={card => update(() => game.playCard(id, card))}
     onRollDice={() => update(() => game.beginTrapRoll(id))}
+    onSkipResult={() => {
+      if (!pause && game.trapPending?.status === 'result') update(() => game.finishTrap());
+    }}
     onClearTable={() => update(() => game.clearTable())}
     onReset={() => onStart(game.match)}
     onNext={() => onStart({ mode:'campaign', stage:game.match.stage + 1 })}
