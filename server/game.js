@@ -5,7 +5,9 @@
  * Express/Socket.IO irá instanciar esta classe e invocar seus métodos.
  */
 
-import { v4 as uuidv4 } from 'uuid';
+// Identificadores locais para cartas e assentos, inclusive em HTTP na rede de desenvolvimento.
+let sequence = 0;
+const uuidv4 = () => globalThis.crypto?.randomUUID?.() ?? 'local-' + (++sequence);
 
 // Tipos de cartas e quantidade de exemplares
 export const CARD_TYPES = {

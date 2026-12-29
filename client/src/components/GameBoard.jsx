@@ -180,7 +180,7 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, tutoria
                   {started && !mine && <OpponentHand count={count} />}
                   <div className="sq-seat">
                     <AvatarImg avatarKey={mine ? myAvatar : ['mage','archer','barbarian','warrior'][players.indexOf(p)]} alt="" />
-                    <div><b title={p.name}>{mine ? 'Você' : p.name}</b>
+                    <div><b title={p.name}>{p.name}</b>
                       <span>{count} {count === 1 ? 'carta' : 'cartas'}</span></div>
                   </div>
                 </div>

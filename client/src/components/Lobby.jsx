@@ -5,7 +5,7 @@ import './Lobby.css';
 const arenas = ['Taverna', 'Bosque encantado', 'Dunas douradas', 'Fortaleza de gelo', 'Vulcão', 'Coliseu'];
 const total = arenas.length * 3;
 
-export default function Lobby({ user, onLogout, onJoin, lastMatch }) {
+export default function Lobby({ user, onEdit, onJoin, lastMatch }) {
   const completed = user.completed ?? 0;
   const next = Math.min(completed, total - 1);
   const [mode, setMode] = useState(lastMatch ? lastMatch.mode === 'campaign' ? 'campaign' : 'free' : '');
@@ -20,9 +20,10 @@ export default function Lobby({ user, onLogout, onJoin, lastMatch }) {
     <div className="quest-body">
       <header>
         {mode ? <button onClick={() => setMode('')}>← Voltar</button> :
-          <span><AvatarImg avatarKey={user.avatar || 'mage'} alt=""/>{user.name}</span>}
-        <button onClick={onLogout}>Sair da conta</button>
+          <span><AvatarImg avatarKey={user.avatar || 'mage'} alt=""/><b>{user.name}</b></span>}
+        <button onClick={onEdit}>Editar apelido</button>
       </header>
+      {user.temporary && <p role="alert">Seu navegador bloqueou o salvamento. O progresso só vale nesta sessão.</p>}
       <div className="quest-center">
         <small>◆　Sequência　◆</small>
         <h1>{!mode ? 'Escolha o modo' : campaign ? 'Campanha' : 'Modo livre'}</h1>

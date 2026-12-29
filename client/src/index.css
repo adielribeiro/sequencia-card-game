@@ -1744,7 +1744,7 @@ body{
     radial-gradient(800px 520px at 50% 45%, rgba(255,255,255,.08), rgba(0,0,0,.92)),
     linear-gradient(180deg, rgba(0,0,0,.88), rgba(0,0,0,.96));
   animation: splashScreenFadeOut .55s ease forwards;
-  animation-delay: 3.45s;
+  animation-delay: 1s;
 }
 
 .splashLogo{
@@ -1753,7 +1753,7 @@ body{
   opacity: 0;
   filter: blur(26px);
   transform: translateY(10px) scale(1.03);
-  animation: splashLogoReveal 3.2s ease-out forwards;
+  animation: splashLogoReveal .8s ease-out forwards;
   user-select: none;
   -webkit-user-drag: none;
 }

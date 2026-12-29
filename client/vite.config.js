@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   server: {
+    fs: { allow: ['.', '../server/game.js', '../server/campaign.js'] },
     port: 5173,
     open: false
   }

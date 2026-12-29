@@ -1,8 +1,8 @@
 # Sequência – Jogo de cartas solo (React + Node)
 
-Jogue contra uma a três IAs. A campanha tem seis arenas com três batalhas cada. No modo livre, escolha a arena e a quantidade de IAs. Login, partidas e progresso ainda usam o servidor.
+Jogue contra uma a três IAs. A campanha tem seis arenas com três batalhas cada. No modo livre, escolha a arena e a quantidade de IAs. As partidas rodam no navegador. Na primeira abertura, escolha um apelido. O botão Editar apelido permite mudar o nome e o avatar sem perder a campanha.
 
-Ao abrir a campanha pela primeira vez, a conta recebe um treino curto contra três IAs. Também é possível abrir o tutorial pelo menu. A distribuição e o dado são preparados apenas no treino, que não altera o progresso.
+Ao abrir a campanha pela primeira vez, o jogador recebe um treino curto contra três IAs. Também é possível abrir o tutorial pelo menu. A distribuição e o dado são preparados apenas no treino, que não altera o progresso.
 
 ## Como funciona
 
@@ -14,7 +14,7 @@ Ao abrir a campanha pela primeira vez, a conta recebe um treino curto contra tr�
 
 ### Adversários e ritmo
 
-Cada bot escolhe a primeira carta válida. Quando precisa rolar o dado, espera 2,4 segundos após receber a vez de rolar. A animação dura 1,5 segundo. O servidor mantém o resultado por cinco segundos antes de liberar a mesa. O último resultado continua visível junto à mão.
+Cada bot escolhe a primeira carta válida. Quando precisa rolar o dado, espera 2,4 segundos após receber a vez de rolar. A animação dura 1,5 segundo. O jogo mantém o resultado por cinco segundos antes de liberar a mesa. O último resultado continua visível junto à mão.
 
 ### Arte e testes
 
@@ -47,24 +47,16 @@ sequencia/
 
 ## Executando localmente
 
-1. Certifique‑se de ter o Node.js 24 LTS instalado.
-2. Em dois terminais separados:
-   - `cd server && npm install && npm start` – inicia o servidor WebSocket/HTTP na porta 4000.
-   - `cd client && npm install && npm run dev` – inicia a aplicação React (Vite) na porta 5173.
-3. Abra o navegador em `http://localhost:5173` e faça login ou cadastre uma conta.
+Com Node.js 24, rode `cd client && npm ci && npm run dev` e abra `http://localhost:5173`. O Vite inclui os módulos compartilhados `server/game.js` e `server/campaign.js` no pacote estático. O jogo dispensa o serviço de contas. Para publicar no GitHub Pages, use `npm run build -- --base=/sequencia-card-game/` na pasta client.
 
-## Contas e progresso
+## Perfil local
 
-Use Node.js 24 LTS. A autenticação é vinculada ao socket. Após fechar a aba ou perder a conexão, faça login novamente. Contas antigas do navegador exigem recadastro com uma senha nova. O servidor não importa esses dados. Limpe os dados antigos do site no navegador após o recadastro se não precisar mais dos perfis anteriores.
-
-Em desenvolvimento, o SQLite usa `accounts.sqlite` ou o arquivo definido em `ACCOUNTS_DB`. No Render, o servidor exige `DATABASE_URL` e usa o Postgres interno vinculado pelo Blueprint. O Postgres gratuito expira em 30 dias. Planeje a migração antes do vencimento. Use uma instância do servidor e HTTPS. Um disco temporário pode perder cadastros a cada implantação. Atualize o cliente e o servidor juntos. O frontend antigo não autentica no protocolo novo.
-
-Cada participante recebe somente as cartas da própria mão. As mãos das IAs exibem apenas quantidades. O servidor sorteia quem abre a primeira rodada de cada partida, inclusive nas revanches. A ordem continua rotativa a partir da segunda rodada.
+O navegador armazena um perfil em `sequencia.solo.v1` (apelido, avatar, tutorial visto e total de batalhas vencidas). O perfil fica no dispositivo e navegador atuais. Limpar os dados do site apaga esse progresso. Contas antigas do servidor não são importadas pelo apelido. O servidor legado continua no repositório para os testes de compatibilidade.
 
 Após instalar as dependências de client e server, rode na raiz:
 
 ```sh
-node --test server/*.test.js client/multiplayer.test.js
+node --test server/*.test.js client/*.test.js
 node tools/balance.mjs
 ```
 

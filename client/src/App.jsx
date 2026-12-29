@@ -1,202 +1,78 @@
-import React, { useState, useEffect } from 'react';
-import { socket } from './services/socket.js';
+import React, { useEffect, useState } from 'react';
 import Lobby from './components/Lobby.jsx';
-import Replay from './components/Replay.jsx';
 import GameBoard from './components/GameBoard.jsx';
-import Auth from './components/Auth.jsx';
+import Nickname from './components/Auth.jsx';
 import Fullscreen, { enterOnce } from './components/Fullscreen.jsx';
 import SplashScreen from './components/SplashScreen.jsx';
+import { automaticAction, createMatch, loadProfile, saveProfile } from './services/localGame.js';
+import { wonStage } from '../../server/campaign.js';
 
-// Socket centralizado (URL via env: VITE_SERVER_URL/VITE_SOCKET_URL)
+function Match({ game, user, fromCampaign, onWin, onStart, onExit }) {
+  const id = game.players[0].id;
+  const snapshot = () => game.getState(id);
+  const [state, setState] = useState(snapshot);
 
-export default function App() {
-  // Splash de entrada (4s)
-  const [showSplash, setShowSplash] = useState(true);
-  const [playerId, setPlayerId] = useState(null);
-  const [myName, setMyName] = useState('');
-  const [myAvatar, setMyAvatar] = useState('mage');
-  const [lastMatch, setLastMatch] = useState(null);
-  const [user, setUser] = useState(null); // { name, email, avatar }
-  const [gameId, setGameId] = useState('');
-  const [state, setState] = useState(null);
-  const [events, setEvents] = useState([]);
-  const [mode, setMode] = useState('lobby'); // lobby | play | replay
-
-  // A sessão pertence à conexão autenticada. Perfis locais não concedem acesso.
-  useEffect(() => {
-    const disconnected = () => {
-      setUser(null);
-      setPlayerId(null);
-      setGameId('');
-      setState(null);
-      setMode('lobby');
-    };
-    socket.on('disconnect', disconnected);
-    return () => socket.off('disconnect', disconnected);
-  }, []);
-
-  // Splash: mostra só ao abrir o app
-  useEffect(() => {
-    const t = setTimeout(() => setShowSplash(false), 4000);
-    return () => clearTimeout(t);
-  }, []);
-
-  useEffect(() => {
-    // receber actualizações do servidor
-    socket.on('update', ({ state: newState, events: newEvents }) => {
-      setState(newState);
-      if (newEvents) {
-        setEvents(newEvents);
-      }
-    });
-    socket.on('progress', completed => setUser(prev => prev && { ...prev, completed }));
-    socket.on('errorMessage', (data) => {
-      alert(data.error);
-    });
-    return () => {
-      socket.off('progress');
-      socket.off('update');
-      socket.off('errorMessage');
-    };
-  }, []);
-
-  // Função para juntar‑se a uma partida
-  const handleJoin = (options) => {
-    const joinGameId = Math.random().toString(36).slice(2, 10).toUpperCase();
-    const name = (user?.name || myName || '').trim();
-    if (!name) {
-      alert('Faça login antes de entrar na partida.');
-      return;
-    }
-    enterOnce();
-    socket.emit('joinGame', { ...options, gameId: joinGameId, name }, (response) => {
-      if (response.error) {
-        alert(response.error);
-      } else {
-        if (options.mode === 'tutorial') {
-          setUser(prev => ({ ...prev, tutorialSeen:true }));
-          setLastMatch(options.fromCampaign ? { mode:'campaign' } : null);
-        } else setLastMatch(response.state.match);
-        setPlayerId(response.playerId);
-        setMyName(name);
-        setGameId(joinGameId);
-        setState(response.state);
-        setMode('play');
-      }
-    });
-  };
-
-  const handleAuth = (u) => {
-    setLastMatch(null);
-    setUser(u);
-    setMyName(u.name);
-    setMyAvatar(u.avatar || 'mage');
-  };
-
-  const handleLogout = () => {
-    socket.disconnect().connect();
-    setUser(null);
-    setPlayerId(null);
-    setGameId('');
-    setState(null);
-    setEvents([]);
-    setMode('lobby');
-  };
-  // Jogar uma carta
-  const handlePlay = (cardId, targetId = null) => {
-    socket.emit('playCard', { gameId, playerId, cardId, targetPlayerId: targetId }, (result) => {
-      if (result.error) {
-        alert(result.error);
-      }
-    });
-  };
-  // Comprar cartas
-  const handleRollDice = () => {
-    if (!socket || !state) return;
-    socket.emit('rollDice', { gameId: state.id, playerId }, (res) => {
-      if (res?.error) alert(res.error);
-    });
-  };
-
-
-  // Resetar partida (recomeçar com mesmos jogadores)
-  const handleReset = () => {
-    if (!gameId) return;
-    socket.emit('resetGame', { gameId });
-  };
-
-  // 🎬 ENGINE PRO+: limpar mesa após animação do cliente
-  const handleClearTable = () => {
-    if (!gameId) return;
-    socket.emit('clearTable', { gameId });
-  };
-
-  // Sair para o menu (lobby)
-  const handleExit = () => {
-    const gid = gameId || state?.id;
-
-    // avisa o servidor para remover o jogador da partida sem derrubar o socket
-    if (gid) {
-      socket.emit('leaveGame', { gameId: gid }, () => {
-        // noop
-      });
-    }
-
-    // limpar estado local e voltar ao lobby
-    setPlayerId(null);
-    setGameId('');
-    setState(null);
-    setEvents([]);
-    setMode('lobby');
-  };
-
-
-  // Render da tela atual dentro de um "shell" com o background do coliseu
-  let content = null;
-
-
-  if (mode === 'replay') {
-    content = <Replay onExit={() => setMode('lobby')} />;
-  } else if (!user) {
-    content = <Auth onAuth={handleAuth} />;
-  } else if (!playerId) {
-    content = <Lobby user={user} onLogout={handleLogout} onJoin={handleJoin} lastMatch={lastMatch} />;
-  } else {
-    content = (
-      <GameBoard
-        state={state}
-        playerId={playerId}
-        myName={myName}
-        myAvatar={myAvatar}
-        tutorialFromCampaign={lastMatch?.mode === 'campaign'}
-        onPlay={handlePlay}
-        onRollDice={handleRollDice}
-        onReset={handleReset}
-        onRetrySave={() => socket.emit('retrySave', { gameId })}
-        onNext={() => {
-          const stage = state.match.stage + 1;
-          socket.emit('leaveGame', { gameId }, () => {
-            setPlayerId(null);
-            setState(null);
-            setEvents([]);
-            setMode('lobby');
-            handleJoin({ mode: 'campaign', stage });
-          });
-        }}
-        onExit={handleExit}
-        events={events}
-        onClearTable={handleClearTable}
-      />
-    );
+  function update(action) {
+    action();
+    if (wonStage(game)) onWin(game.match.stage + 1);
+    setState(snapshot());
   }
 
-  return (
-    <div className="gameRoot">
-      <div className="appContainer">
-        {content}
-      </div>
-      {!playerId && mode !== 'replay' && <Fullscreen />}
-      {showSplash && <SplashScreen onSkip={() => setShowSplash(false)} />}
+  useEffect(() => {
+    const action = automaticAction(game);
+    if (!action) return;
+    const timer = setTimeout(() => update(action.run), action.delay);
+    return () => clearTimeout(timer);
+  }, [game, state]);
+
+  return <GameBoard state={state} playerId={id} myAvatar={user.avatar}
+    tutorialFromCampaign={fromCampaign}
+    onPlay={card => update(() => game.playCard(id, card))}
+    onRollDice={() => update(() => game.beginTrapRoll(id))}
+    onClearTable={() => update(() => game.clearTable())}
+    onReset={() => onStart(game.match)}
+    onNext={() => onStart({ mode:'campaign', stage:game.match.stage + 1 })}
+    onExit={onExit}/>;
+}
+
+export default function App() {
+  const [user, setUser] = useState(loadProfile);
+  const [editing, setEditing] = useState(false);
+  const [showSplash, setShowSplash] = useState(!user);
+  const [lastMatch, setLastMatch] = useState(null);
+  const [game, setGame] = useState(null);
+
+  useEffect(() => {
+    if (!showSplash) return;
+    const timer = setTimeout(() => setShowSplash(false), 1500);
+    return () => clearTimeout(timer);
+  }, [showSplash]);
+
+  function save(changes) {
+    setUser(saveProfile({ ...user, ...changes }));
+  }
+
+  function start(options) {
+    enterOnce();
+    const next = createMatch(options, user);
+    if (options.mode === 'tutorial') {
+      if (!user.tutorialSeen) save({ tutorialSeen:true });
+      setLastMatch(options.fromCampaign ? {mode:'campaign'} : null);
+    } else setLastMatch(next.match);
+    setGame(next);
+  }
+
+  return <div className="gameRoot">
+    <div className="appContainer">
+      {showSplash ? <SplashScreen onSkip={() => setShowSplash(false)}/> :
+        !user || editing ? <Nickname user={user} onCancel={() => setEditing(false)}
+          onSave={changes => { save(changes); setEditing(false); setLastMatch(null); }}/> :
+        game ? <Match key={game.players[0].id} game={game} user={user}
+          fromCampaign={lastMatch?.mode === 'campaign'}
+          onWin={completed => save({completed:Math.max(user.completed, completed)})}
+          onStart={start} onExit={() => setGame(null)}/> :
+        <Lobby user={user} onEdit={() => setEditing(true)} onJoin={start} lastMatch={lastMatch}/>}
     </div>
-  );
+    {!game && !showSplash && <Fullscreen/>}
+  </div>;
 }
