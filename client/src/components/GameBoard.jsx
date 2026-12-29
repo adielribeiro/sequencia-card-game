@@ -4,11 +4,6 @@ import Fullscreen from './Fullscreen.jsx';
 import { AvatarImg } from './avatars.jsx';
 import './gameboard.css';
 
-const opening = [
-  { title:'Sua mão', text:'Você enfrenta três adversários. Vence quem ficar sem cartas primeiro.' },
-  { title:'Olhe a mesa', text:'A IA 3 já jogou Espada. Até acabar a rodada, você não pode repetir essa carta.' },
-  { title:'Poção', text:'Só a Poção pode se repetir. Toque na sua para jogar.', target:'poção' }
-];
 const lessons = {
   2:{ title:'Nova rodada', text:'A cada rodada, a mesa fica livre e muda quem começa. Jogue a Espada.', target:'espada' },
   3:{ title:'Monte', text:'Compre uma carta e passe a vez. Sem jogada, você compra automaticamente se houver cartas.', target:'deck' },
@@ -138,6 +133,13 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, tutoria
   const { mode, arena = 5, stage } = state.match || {};
   const campaign = mode === 'campaign';
   const training = mode === 'tutorial';
+  const sword = training && table.find(c => c.type === 'espada');
+  const swordPlayer = sword && players.find(p => p.id === sword.playerId);
+  const opening = [
+    { title:'Sua mão', text:'Você enfrenta três adversários. Vence quem ficar sem cartas primeiro.' },
+    { title:'Olhe a mesa', text:`${swordPlayer?.name ?? 'Seu adversário'} já jogou Espada. Até acabar a rodada, você não pode repetir essa carta.` },
+    { title:'Poção', text:'Só a Poção pode se repetir. Toque na sua para jogar.', target:'poção' }
+  ];
   const guide = training && canAct && (roundCount === 1 ? opening[tip] : lessons[roundCount]);
   const target = guide?.target;
   const exitLabel = tutorialFromCampaign ? 'Ir para a campanha' : 'Voltar ao menu';

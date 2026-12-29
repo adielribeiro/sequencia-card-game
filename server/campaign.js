@@ -1,4 +1,13 @@
-export const ARENAS = 6;
+// Cada batalha acrescenta o próximo adversário da arena.
+export const enemies = [
+  ['Gatuno', 'Zarolho', 'Ogrão'],     // Taverna
+  ['Espinho', 'Dríade', 'Musgão'],    // Bosque encantado
+  ['Chacal', 'Múmia', 'Djinn'],       // Dunas douradas
+  ['Nevasca', 'Yeti', 'Golem'],       // Fortaleza de gelo
+  ['Brasa', 'Ígneo', 'Ifrit'],        // Vulcão
+  ['Lanceiro', 'Centauro', 'Titã']    // Coliseu
+];
+export const ARENAS = enemies.length;
 export const BATTLES = 3;
 export const TOTAL = ARENAS * BATTLES;
 

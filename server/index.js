@@ -12,7 +12,7 @@ import http from 'http';
 import { Server as SocketIOServer } from 'socket.io';
 import cors from 'cors';
 import Game from './game.js';
-import { matchSettings, wonStage } from './campaign.js';
+import { enemies, matchSettings, wonStage } from './campaign.js';
 import { openAccounts, postgresAccounts } from './accounts.js';
 
 if (process.env.RENDER && !process.env.DATABASE_URL) throw new Error('Configure DATABASE_URL.');
@@ -232,7 +232,9 @@ io.on('connection', (socket) => {
     const game = new Game(gameId);
     game.match = settings;
     const player = game.addPlayer(name, socket.id);
-    for (let i = 1; i <= settings.opponents; i++) game.addPlayer('IA ' + i, null, true);
+    for (const enemy of enemies[settings.arena].slice(0, settings.opponents)) {
+      game.addPlayer(enemy, null, true);
+    }
     game.startGame();
     games.set(gameId, game);
     socket.data.room = gameId;
