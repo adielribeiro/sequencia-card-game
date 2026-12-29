@@ -3,6 +3,16 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 
+const schema = `CREATE TABLE IF NOT EXISTS campaign_progress (
+  email TEXT PRIMARY KEY REFERENCES accounts(email) ON DELETE CASCADE,
+  completed INTEGER NOT NULL DEFAULT 0 CHECK(completed BETWEEN 0 AND 18)
+)`;
+
+// Uma vitória repetida não pode somar pontos nem sobrescrever progresso maior.
+const advance = `INSERT INTO campaign_progress(email, completed) VALUES ($1, $2)
+  ON CONFLICT(email) DO UPDATE SET completed = excluded.completed
+  WHERE campaign_progress.completed < excluded.completed`;
+
 const derive = promisify(scrypt);
 const options = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const failure = { error: 'E-mail ou senha inválidos. Contas locais exigem um novo cadastro.' };
@@ -13,12 +23,18 @@ export function openAccounts(path) {
     email TEXT PRIMARY KEY, name TEXT NOT NULL, avatar TEXT NOT NULL,
     salt BLOB NOT NULL, digest BLOB NOT NULL
   )`);
+  db.exec(schema);
   const find = db.prepare('SELECT * FROM accounts WHERE email = ?');
   const insert = db.prepare('INSERT OR IGNORE INTO accounts VALUES (?, ?, ?, ?, ?)');
-  return createAuthenticator(
+  const auth = createAuthenticator(
     email => find.get(email),
     (...args) => insert.run(...args).changes
   );
+  const read = db.prepare('SELECT completed FROM campaign_progress WHERE email = ?');
+  const save = db.prepare(advance.replace('$1', '?').replace('$2', '?'));
+  auth.progress = email => read.get(email)?.completed ?? 0;
+  auth.advance = (email, completed) => save.run(email, completed);
+  return auth;
 }
 
 export async function postgresAccounts(connectionString) {
@@ -28,13 +44,19 @@ export async function postgresAccounts(connectionString) {
     email TEXT PRIMARY KEY, name TEXT NOT NULL, avatar TEXT NOT NULL,
     salt BYTEA NOT NULL, digest BYTEA NOT NULL
   )`);
-  return createAuthenticator(
+  await pool.query(schema);
+  const auth = createAuthenticator(
     async email => (await pool.query('SELECT * FROM accounts WHERE email = $1', [email])).rows[0],
     async (...args) => (await pool.query(
       'INSERT INTO accounts (email, name, avatar, salt, digest) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (email) DO NOTHING',
       args
     )).rowCount
   );
+  auth.progress = async email => (await pool.query(
+    'SELECT completed FROM campaign_progress WHERE email = $1', [email]
+  )).rows[0]?.completed ?? 0;
+  auth.advance = (email, completed) => pool.query(advance, [email, completed]);
+  return auth;
 }
 
 function createAuthenticator(findAccount, insertAccount) {

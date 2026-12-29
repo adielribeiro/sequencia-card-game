@@ -103,7 +103,7 @@ function useTrapPresentation(state, replay) {
 }
 
 export default function GameBoard({ state: incoming, playerId, myAvatar, onStart, onPlay, onDraw,
-  onRollDice, onReset, onExit, onClearTable, replayMode = false }) {
+  onRollDice, onReset, onNext, onRetrySave, onExit, onClearTable, replayMode = false }) {
   const state = useTrapPresentation(incoming, replayMode);
   const { players = [], table = [], started, winnerId, remainingDeck, trapPending,
     pendingTableClear, lastTrapRoll, roundCount } = state || {};
@@ -120,6 +120,11 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, onStart
   }, [clearing, replayMode, onClearTable]);
 
   if (!me) return null;
+  const { mode, arena = 5, stage } = state.match || {};
+  const campaign = mode === 'campaign';
+  const victory = campaign && winnerId === playerId;
+  const label = campaign ? `Arena ${arena + 1} · Batalha ${stage % 3 + 1}`
+    : mode === 'free' ? `Arena ${arena + 1}` : `Sala ${state.id}`;
   // Os lugares acompanham o observador. Só a numeração gira a cada rodada.
   const mineIndex = players.indexOf(me);
   const order = players.slice(mineIndex).concat(players.slice(0, mineIndex));
@@ -133,10 +138,10 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, onStart
     winnerId ? 'Fim de jogo' : clearing ? 'Fim da rodada' :
     me.isCurrent ? 'Sua vez' : 'Vez de ' + active?.name;
   return (
-    <main className="sq">
+    <main className={'sq scene-' + arena}>
       <div className="sq-layout" inert={trapPending || winnerId ? '' : undefined}>
         <header>
-          <div className="sq-logo">Sequência <small>Sala {state.id}</small></div>
+          <div className="sq-logo">Sequência <small>{label}</small></div>
           <div className="sq-turn" role="status"><small>Rodada {roundCount}</small>{status}</div>
           <nav>
             <Fullscreen />
@@ -197,10 +202,16 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, onStart
       </div>
       {trapPending && !winnerId && <Trap state={state} id={playerId} onRoll={onRollDice} replay={replayMode}/>}
       {winnerId && <div className="sq-shade"><div className="sq-dialog">
-        <small>Fim de jogo</small>
+        <small>{campaign ? label : "Fim de jogo"}</small>
         <h2>{winnerId === playerId ? 'Você' : players.find(p => p.id === winnerId)?.name} venceu!</h2>
-        {!replayMode && <button className="sq-gold" onClick={onReset}>Jogar de novo</button>}
-        <button onClick={onExit}>Sair</button>
+        {!replayMode && (victory ?
+          state.saving ? <p role="status">Salvando vitória…</p> :
+          state.saveError ? <><p role="alert">Não foi possível salvar a vitória.</p>
+            <button onClick={onRetrySave}>Tentar salvar de novo</button></> :
+          stage === 17 ? <p>Campanha concluída! 18 de 18 vitórias.</p> :
+          <button className="sq-gold" onClick={onNext}>{stage % 3 === 2 ? 'Próxima arena' : 'Próxima batalha'}</button>
+          : <button className="sq-gold" onClick={onReset}>{campaign ? 'Tentar de novo' : 'Jogar de novo'}</button>)}
+        <button disabled={state.saving} onClick={onExit}>Sair</button>
       </div></div>}
     </main>
   );

@@ -12,6 +12,7 @@ import http from 'http';
 import { Server as SocketIOServer } from 'socket.io';
 import cors from 'cors';
 import Game from './game.js';
+import { matchSettings, wonStage } from './campaign.js';
 import { openAccounts, postgresAccounts } from './accounts.js';
 
 if (process.env.RENDER && !process.env.DATABASE_URL) throw new Error('Configure DATABASE_URL.');
@@ -33,7 +34,28 @@ const io = new SocketIOServer(httpServer, {
 // Armazenamento em memória das partidas
 const games = new Map();
 
+async function recordWin(game, socket) {
+  game.saving = true;
+  const user = socket.data.user;
+  const completed = game.match.stage + 1;
+  try {
+    await authenticate.advance(user.email, completed);
+    user.completed = Math.max(user.completed, completed);
+    game.recorded = true;
+    socket.emit('progress', user.completed);
+  } catch {
+    game.saveError = true;
+  } finally {
+    game.saving = false;
+    if (games.get(game.id) === game) broadcast(game);
+  }
+}
+
 function broadcast(game, events) {
+  if (wonStage(game) && !game.saving && !game.recorded && !game.saveError) {
+    const owner = io.sockets.sockets.get(game.players[0].socketId);
+    if (owner) void recordWin(game, owner);
+  }
   for (const player of game.players) {
     if (player.isAI) continue;
     const recipient = io.sockets.sockets.get(player.socketId);
@@ -181,7 +203,10 @@ io.on('connection', (socket) => {
     socket.data.busy = true;
     try {
       const result = await authenticate(input, socket.handshake.address);
-      if (result.user) socket.data.user = result.user;
+      if (result.user) {
+        result.user.completed = await authenticate.progress(result.user.email);
+        socket.data.user = result.user;
+      }
       reply(result);
     } catch {
       reply({ error: 'Falha ao acessar as contas.' });
@@ -214,16 +239,37 @@ io.on('connection', (socket) => {
     next();
   });
   // Entrar numa partida existente ou criar nova
-  socket.on('joinGame', ({ gameId, name }, callback) => {
+  socket.on('joinGame', (input, callback) => {
+    const { gameId, name } = input;
+    const settings = matchSettings(input, socket.data.user.completed);
+    if (settings.error) return callback(settings);
+    const existing = games.get(gameId);
+    if (existing && (settings.mode !== 'room' || existing.match.mode !== 'room'))
+      return callback({ error: 'Partida privada.' });
+    if (!existing && input.joinOnly) return callback({ error: 'Sala não encontrada.' });
     const game = getOrCreateGame(gameId);
+    if (!existing) game.match = settings;
     const player = game.addPlayer(name, socket.id);
     if (!player) {
       callback({ error: 'Não foi possível entrar: partida já começou ou cheia.' });
       return;
     }
+    if (settings.mode !== 'room') {
+      for (let i = 1; i <= settings.opponents; i++) game.addPlayer('IA ' + i, null, true);
+      game.startGame();
+      setTimeout(() => runAI(gameId), 400);
+    }
     socket.data.room = gameId;
     callback({ playerId: player.id, state: game.getState(player.id) });
     broadcast(game);
+  });
+
+  socket.on('retrySave', ({ gameId }) => {
+    const game = games.get(gameId);
+    if (game?.saveError && wonStage(game)) {
+      game.saveError = false;
+      broadcast(game);
+    }
   });
 
   // Sair de uma partida sem derrubar o socket (voltar ao lobby)
@@ -243,7 +289,7 @@ io.on('connection', (socket) => {
     }
 
     // Se a partida ficou vazia, limpa da memória
-    if (game.players.length === 0) {
+    if (!game.players.some(p => !p.isAI)) {
       games.delete(gameId);
     }
 
@@ -356,6 +402,8 @@ socket.on('playCard', ({ gameId, playerId, cardId, targetPlayerId }, callback) =
   socket.on('resetGame', ({ gameId }) => {
     const game = games.get(gameId);
     if (!game) return;
+    if (game.saving || game.saveError) return;
+    game.recorded = false;
     // reiniciar e iniciar imediatamente
     game.resetGame();
     // iniciar novamente, mantendo os mesmos jogadores
@@ -371,6 +419,10 @@ socket.on('playCard', ({ gameId, playerId, cardId, targetPlayerId }, callback) =
     games.forEach((game, id) => {
       const before = game.players.length;
       game.removePlayerBySocket(socket.id);
+      if (!game.players.some(p => !p.isAI)) {
+        games.delete(id);
+        return;
+      }
       if (before !== game.players.length) {
         broadcast(game);
       }

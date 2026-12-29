@@ -15,6 +15,7 @@ export default function App() {
   const [playerId, setPlayerId] = useState(null);
   const [myName, setMyName] = useState('');
   const [myAvatar, setMyAvatar] = useState('mage');
+  const [lastMatch, setLastMatch] = useState(null);
   const [user, setUser] = useState(null); // { name, email, avatar }
   const [gameId, setGameId] = useState('');
   const [state, setState] = useState(null);
@@ -52,27 +53,31 @@ export default function App() {
         setEvents(newEvents);
       }
     });
+    socket.on('progress', completed => setUser(prev => prev && { ...prev, completed }));
     socket.on('errorMessage', (data) => {
       alert(data.error);
     });
     return () => {
+      socket.off('progress');
       socket.off('update');
       socket.off('errorMessage');
     };
   }, []);
 
   // Função para juntar‑se a uma partida
-  const handleJoin = (joinGameId, aiCountSelected = 0) => {
+  const handleJoin = (options, aiCountSelected = 0) => {
+    const joinGameId = options.gameId || Math.random().toString(36).slice(2, 10).toUpperCase();
     const name = (user?.name || myName || '').trim();
     if (!name) {
       alert('Faça login antes de entrar na partida.');
       return;
     }
     enterOnce();
-    socket.emit('joinGame', { gameId: joinGameId, name }, (response) => {
+    socket.emit('joinGame', { ...options, gameId: joinGameId, name }, (response) => {
       if (response.error) {
         alert(response.error);
       } else {
+        setLastMatch(response.state.match);
         setPlayerId(response.playerId);
         setMyName(name);
         setGameId(joinGameId);
@@ -86,6 +91,7 @@ export default function App() {
   };
 
   const handleAuth = (u) => {
+    setLastMatch(null);
     setUser(u);
     setMyName(u.name);
     setMyAvatar(u.avatar || 'mage');
@@ -173,7 +179,7 @@ export default function App() {
   } else if (!user) {
     content = <Auth onAuth={handleAuth} />;
   } else if (!playerId) {
-    content = <Lobby user={user} onLogout={handleLogout} onJoin={handleJoin} onReplay={() => setMode('replay')} />;
+    content = <Lobby user={user} onLogout={handleLogout} onJoin={handleJoin} lastMatch={lastMatch} />;
   } else {
     content = (
       <GameBoard
@@ -186,6 +192,17 @@ export default function App() {
         onDraw={handleDraw}
         onRollDice={handleRollDice}
         onReset={handleReset}
+        onRetrySave={() => socket.emit('retrySave', { gameId })}
+        onNext={() => {
+          const stage = state.match.stage + 1;
+          socket.emit('leaveGame', { gameId }, () => {
+            setPlayerId(null);
+            setState(null);
+            setEvents([]);
+            setMode('lobby');
+            handleJoin({ mode: 'campaign', stage });
+          });
+        }}
         onExit={handleExit}
         events={events}
         onClearTable={handleClearTable}

@@ -416,6 +416,9 @@ export default class Game {
   getState(viewerId) {
     return {
       id: this.id,
+      match: this.match,
+      saving: !!this.saving,
+      saveError: !!this.saveError,
       started: this.started,
       finished: this.finished,
       winnerId: this.winnerId,

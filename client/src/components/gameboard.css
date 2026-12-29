@@ -11,7 +11,7 @@
   isolation:isolate;
   background:
     linear-gradient(180deg,#070612a6,transparent 18%,transparent 74%,#09061280),
-    url('/assets/arena-coliseu.webp') center / 100% 100% no-repeat #101020;
+    var(--art) var(--pos) / var(--scale) no-repeat #101020;
 }
 .sq-layout {
   width:min(96%,1540px); margin:auto; height:100%; min-height:480px;
@@ -166,7 +166,7 @@
   .sq-felt {width:89%}
 }
 @media (orientation:portrait) {
-  .sq {background-size:100% 100%,auto 100%}
+  .sq.scene-5 {background-size:100% 100%,auto 100%}
 }
 @media (prefers-reduced-motion:no-preference) {
   .sq::before,.sq::after {

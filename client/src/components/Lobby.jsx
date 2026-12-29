@@ -1,66 +1,84 @@
 import React, { useState } from 'react';
-import { AvatarImg, AVATARS } from './avatars.jsx';
+import { AvatarImg } from './avatars.jsx';
+import './Lobby.css';
 
-// Componente para criação/entrada de partida
-export default function Lobby({ user, onLogout, onJoin, onReplay }) {
-  const [gameId, setGameId] = useState('');
-  const [aiCount, setAiCount] = useState(0);
+const arenas = ['Taverna', 'Bosque encantado', 'Dunas douradas', 'Fortaleza de gelo', 'Vulcão', 'Coliseu'];
+const total = arenas.length * 3;
 
-  // O layout do tabuleiro suporta o humano + até 3 IAs (4 jogadores no total)
-  const MAX_AI = 3;
+export default function Lobby({ user, onLogout, onJoin, lastMatch }) {
+  const completed = user.completed ?? 0;
+  const next = Math.min(completed, total - 1);
+  const [mode, setMode] = useState(lastMatch ? lastMatch.mode === 'campaign' ? 'campaign' : 'free' : '');
+  const [stage, setStage] = useState(next);
+  const [freeArena, setFreeArena] = useState(lastMatch?.arena ?? 0);
+  const [count, setCount] = useState(lastMatch?.opponents ?? 1);
+  const [code, setCode] = useState('');
+  const campaign = mode === 'campaign';
+  const arena = campaign ? Math.floor(stage / 3) : freeArena;
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    // Se o usuário não forneceu um ID de partida, gera um ID aleatório (6 caracteres)
-    const id = gameId.trim() || Math.random().toString(36).substring(2, 8).toUpperCase();
-    const safeAiCount = Math.max(0, Math.min(MAX_AI, aiCount));
-    onJoin(id, safeAiCount);
-  };
-  return (
-    <div className="lobby">
-      <div className="lobbyTop">
-        <h1>Sequência</h1>
-        <button className="btnLink" type="button" onClick={onLogout}>Sair</button>
+  return <main className="quest">
+    <div className="quest-body">
+      <header>
+        {mode ? <button onClick={() => setMode('')}>← Voltar</button> :
+          <span><AvatarImg avatarKey={user.avatar || 'mage'} alt=""/>{user.name}</span>}
+        <button onClick={onLogout}>Sair da conta</button>
+      </header>
+      <div className="quest-center">
+        <small>◆　Sequência　◆</small>
+        <h1>{!mode ? 'Escolha o modo' : campaign ? 'Campanha' : 'Modo livre'}</h1>
+        {!mode ? <div className="quest-modes">
+          <button className="scene-6" onClick={() => setMode('campaign')}>
+            <strong>Campanha</strong>
+            <span>{completed === total ? 'Concluída' : completed + ' de 18 batalhas vencidas'}</span>
+            <progress max={total} value={completed} aria-label="Campanha"/>
+          </button>
+          <button className="scene-2" onClick={() => setMode('free')}>
+            <strong>Modo livre</strong><span>6 arenas · 1 a 3 oponentes</span>
+          </button>
+        </div> : <>
+          <div className="quest-map">
+            {arenas.map((name, i) => {
+              const locked = campaign && i * 3 > completed;
+              const wins = Math.max(0, Math.min(3, completed - i * 3));
+              return <button key={name} className={'scene-' + i} disabled={locked}
+                aria-pressed={arena === i}
+                onClick={() => campaign ? setStage(Math.min(next, i * 3 + 2)) : setFreeArena(i)}>
+                <small>Arena {i + 1}{campaign && (locked ? ' · Bloqueada' : ' · ' + wins + '/3')}</small>
+                <strong>{name}</strong>
+              </button>;
+            })}
+          </div>
+          <div className="quest-battles">
+            {[1,2,3].map(n => {
+              const index = arena * 3 + n - 1;
+              return <button key={n} disabled={campaign && index > completed}
+                aria-pressed={campaign ? stage === index : count === n}
+                onClick={() => campaign ? setStage(index) : setCount(n)}>
+                {campaign && <b>Batalha {n}{index < completed && ' ✓'}</b>}
+                {n} {n === 1 ? 'oponente' : 'oponentes'}
+              </button>;
+            })}
+          </div>
+          <button className="quest-play" onClick={() => onJoin(campaign ?
+            { mode, stage } : { mode, arena, opponents: count })}>{campaign ? 'Lutar' : 'Jogar'}</button>
+          {!campaign && <details>
+            <summary>Jogar com amigos</summary>
+            <form onSubmit={e => {
+              e.preventDefault();
+              onJoin({ mode:'room', arena, gameId:code.trim(), joinOnly:!!code.trim() },
+                Number(e.currentTarget.elements.bots.value));
+            }}>
+              <input aria-label="Código da sala" placeholder="Código da sala" value={code}
+                maxLength={48} onChange={e => setCode(e.target.value.toUpperCase())}/>
+              <select name="bots" aria-label="IAs na sala" disabled={!!code.trim()}>
+                <option value="0">Sem IA</option><option value="1">1 IA</option>
+                <option value="2">2 IAs</option><option value="3">3 IAs</option>
+              </select>
+              <button>{code.trim() ? 'Entrar' : 'Criar sala'}</button>
+            </form>
+          </details>}
+        </>}
       </div>
-
-      <div className="lobbyUser">
-        <div className="lobbyAvatar">
-          <AvatarImg avatarKey={user?.avatar || 'mage'} alt={AVATARS[user?.avatar || 'mage']?.label || 'Avatar'} />
-        </div>
-        <div>
-          <div className="lobbyUserName">{user?.name}</div>
-          <div className="lobbyUserEmail">{user?.email}</div>
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label>
-            ID da partida:
-            <input
-              type="text"
-              value={gameId}
-              onChange={(e) => setGameId(e.target.value.toUpperCase())}
-              placeholder="(vazio para criar nova)"
-            />
-          </label>
-        </div>
-        <div>
-          <label>
-            Número de adversários controlados pela IA:
-            <select
-              value={aiCount}
-              onChange={(e) => setAiCount(parseInt(e.target.value, 10))}
-            >
-              <option value={0}>0</option>
-              <option value={1}>1</option>
-              <option value={2}>2</option>
-              <option value={3}>3</option>
-            </select>
-          </label>
-        </div>
-        <button type="submit">Entrar</button>
-      </form>
     </div>
-  );
+  </main>;
 }
