@@ -51,16 +51,25 @@ test('treino com quatro lugares permite concluir todas as ações sem liberar a 
   const me = game.addPlayer('Teste','local');
   for (let n = 1; n <= game.match.opponents; n++) game.addPlayer('IA '+n,null,true);
   game.startGame();
-  const actions = ['poção','espada','escudo'];
+  const actions = ['poção','pescar','espada','arco','escudo'];
   for (let step = 0; step < 30 && !game.finished; step++) {
     if (game.pendingTableClear) game.clearTable();
     const p = game.currentPlayer();
     const action = p === me ? actions.shift() : p.hand[0].type;
     if (p === me) {
+      assert.equal(game.roundStarter,game.roundCount % 4);
+      assert.equal(game.getState(me.id).canDraw,action === 'pescar');
+      if (action === 'pescar') {
+        assert.equal(game.roundCount,2);
+        assert.equal(game.drawAndPass(me.id).drawn[0].type,'arco');
+        assert.equal(me.hand.length,3);
+        assert.ok(game.drawAndPass(me.id).error);
+        continue;
+      }
       assert.ok(game.drawForPlayer(me.id).error);
       if (actions.length === 0) {
-        assert.equal(game.roundCount, 3);
-        assert.equal(game.table.length, 0);
+        assert.equal(game.roundCount, 5);
+        assert.equal(game.hasPlayableCard(me.id),true);
         assert.equal(me.hand.length, 1);
       }
     }
@@ -79,7 +88,7 @@ test('treino com quatro lugares permite concluir todas as ações sem liberar a 
   assert.equal(wonStage(game),false);
 });
 
-test('a compra automática só ocorre com a mão bloqueada e respeita o monte', async () => {
+test('só pesca com a mão bloqueada e passa automaticamente se o monte estiver vazio', async () => {
   const {default:Game} = await import('./game.js');
   for (const [types, stock, passes] of [
     [['espada'], 3, true],
@@ -97,6 +106,14 @@ test('a compra automática só ocorre com a mão bloqueada e respeita o monte', 
     game.deck.cards.length = stock;
     assert.ok(!game.playCard(first.id,'1').error);
     const drawn = passes && stock ? 1 : 0;
+    assert.equal(game.getState(second.id).canDraw, !!drawn);
+    assert.equal(game.getState(first.id).canDraw, false);
+    assert.equal(second.hand.length,types.length);
+    if (drawn) {
+      assert.ok(!game.pendingTableClear);
+      assert.ok(game.drawAndPass(second.id).success);
+      assert.ok(game.drawAndPass(second.id).error);
+    }
     assert.equal(game.pendingTableClear, passes);
     assert.equal(second.hand.length, types.length + drawn);
     assert.equal(game.deck.remaining(), stock - drawn);

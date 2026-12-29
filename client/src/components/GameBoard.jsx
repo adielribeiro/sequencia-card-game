@@ -4,9 +4,16 @@ import Fullscreen from './Fullscreen.jsx';
 import { AvatarImg } from './avatars.jsx';
 import './gameboard.css';
 
+const fishing = {
+  title:'Sem jogada',
+  text:'Só pode pescar quando nenhuma carta serve. Toque no monte para pegar uma carta e passar a vez.',
+  target:'deck'
+};
 const lessons = {
-  2:{ title:'Nova rodada', text:'A cada rodada, a mesa fica livre e muda quem começa. Jogue a Espada.', target:'espada' },
-  3:{ title:'Última carta', text:'A mesa está livre. Jogue o Escudo para vencer!', target:'escudo' }
+
+  3:{ title:'Nova rodada', text:'A mesa foi limpa. Agora você pode jogar a Espada.', target:'espada' },
+  4:{ title:'Você começa', text:'O primeiro turno chegou até você. Jogue o Arco que pescou.', target:'arco' },
+  5:{ title:'Última carta', text:'O Escudo está livre. Jogue para vencer!', target:'escudo' }
 };
 
 function OpponentHand({ count }) {
@@ -109,7 +116,7 @@ function useTrapPresentation(state, replay) {
   } };
 }
 
-export default function GameBoard({ state: incoming, playerId, myAvatar, tutorialFromCampaign, onPlay,
+export default function GameBoard({ state: incoming, playerId, myAvatar, tutorialFromCampaign, onPlay, onDraw,
   onRollDice, onReset, onNext, onRetrySave, onExit, onClearTable, replayMode = false }) {
   const [tip, setTip] = useState(0);
   const state = useTrapPresentation(incoming, replayMode);
@@ -136,10 +143,13 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, tutoria
   const opening = [
     { title:'Sua mão', text:'Você enfrenta três adversários. Vence quem ficar sem cartas primeiro.' },
     { title:'Olhe a mesa', text:`${swordPlayer?.name ?? 'Seu adversário'} já jogou Espada. Até acabar a rodada, você não pode repetir essa carta.` },
-    { title:'Monte', text:'Só se pesca quando nenhuma carta serve. Você compra uma carta automaticamente e passa a vez.' },
+    { title:'Turnos', text:'Cada jogador tem um turno por rodada, em sentido horário. Quando todos jogam, a mesa é limpa.' },
+    { title:'Quem começa?', text:`A cada rodada, o próximo jogador começa. Nesta partida, a ordem é ${players.slice(1).map(p => p.name).join(' → ')} → você.` },
     { title:'Poção', text:'Só a Poção pode se repetir. Toque na sua para jogar.', target:'poção' }
   ];
-  const guide = training && canAct && (roundCount === 1 ? opening[tip] : lessons[roundCount]);
+  const canDraw = canAct && state.canDraw;
+  const lesson = roundCount === 1 ? opening[tip] : lessons[roundCount];
+  const guide = training && canAct && (canDraw ? fishing : lesson);
   const target = guide?.target;
   const exitLabel = tutorialFromCampaign ? 'Ir para a campanha' : 'Voltar ao menu';
   const victory = campaign && winnerId === playerId;
@@ -152,17 +162,19 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, tutoria
     ? ['bottom', 'left', 'top', 'right']
     : ['bottom', 'top', 'right'];
   const starter = order.findIndex(p => p.isRoundStarter);
+  const turn = (order.indexOf(active) - starter + order.length) % order.length + 1;
+  const nextStarter = order[(starter + 1) % order.length];
   const next = order[1] ?? me;
   const handCenter = (me.hand.length - 1) / 2;
   const status = !started ? 'Aguardando início' : trapPending ? 'Armadilha' :
     winnerId ? 'Fim de jogo' : clearing ? 'Fim da rodada' :
-    me.isCurrent ? 'Sua vez' : 'Vez de ' + active?.name;
+    canDraw ? 'Pesque 1 carta' : me.isCurrent ? 'Sua vez' : 'Vez de ' + active?.name;
   return (
     <main className={'sq scene-' + arena}>
       <div className="sq-layout" inert={trapPending || winnerId ? '' : undefined}>
         <header>
           <div className="sq-logo">Sequência <small>{label}</small></div>
-          <div className="sq-turn" role="status"><small>Rodada {roundCount}</small>{status}</div>
+          <div className="sq-turn" role="status"><small>Rodada {roundCount}<span> · </span><span className="turn-number">Turno {turn}/{order.length}</span></small>{status}</div>
           <nav>
             <Fullscreen />
             {!training && !replayMode && started && <button onClick={() => window.confirm('Reiniciar a partida?') && onReset()}>Reiniciar</button>}
@@ -192,13 +204,18 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, tutoria
           </div>
           <aside>
             {started &&
-              <div className="sq-deck">
+              <button className="sq-deck" disabled={!canDraw} onClick={onDraw}
+                data-guide={canDraw && training} aria-label={canDraw ? 'Pescar uma carta' : `Monte com ${remainingDeck} cartas`}>
                 <Card/><span>{remainingDeck} no monte</span>
-              </div>}
+                {canDraw && <b>Pescar 1</b>}
+              </button>}
           </aside>
         </section>
         <footer>
-          {guide && <div key={guide.text} className="coach" role="status">
+          {clearing && <div className="sq-next" role="status">
+            Rodada {roundCount + 1} · {nextStarter.id === playerId ? 'Você começa' : nextStarter.name + ' começa'}
+          </div>}
+          {guide && <div key={guide.text} className={canDraw ? 'coach fishing' : 'coach'} role="status">
             <small>{guide.title}</small>
             <div>{guide.text}</div>
             {!target && <button className="sq-gold" onClick={() => setTip(t => Math.min(t + 1, opening.length - 1))}>Entendi</button>}
@@ -218,7 +235,7 @@ export default function GameBoard({ state: incoming, playerId, myAvatar, tutoria
               const blocked = card.type !== 'poção' && table.some(c => c.type === card.type);
               const hint = blocked ? 'Já está na mesa' : card.type === 'armadilha' ?
                 'Armadilha para ' + next.name : card.type === 'poção' ? 'Poção · pode repetir' : card.type;
-              return <button key={card.id} style={fan} data-guide={target === card.type} disabled={!canAct || blocked || (training && target !== card.type)}
+              return <button key={card.id} style={fan} data-guide={target === card.type} disabled={!canAct || blocked || (guide && target !== card.type)}
                 className={blocked ? 'used' : ''} title={hint} aria-label={hint}
                 onClick={() => onPlay(card.id)}><Card card={card}/></button>;
             })}

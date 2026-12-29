@@ -8,7 +8,7 @@ Ao abrir a campanha pela primeira vez, o jogador recebe um treino curto contra t
 
 * **Cartas** – Existem 6 tipos de cartas: quatro comuns (`machado`, `espada`, `escudo`, `arco`) com 10 exemplares cada e duas especiais (`poção` e `armadilha`) com 5 exemplares cada, totalizando 50 cartas.
 * **Jogadores** – Cada participante recebe oito cartas nas partidas normais.
-* **Rodada** – Cada participante joga uma vez, na ordem dos espaços numerados. Quem abre a rodada muda a cada volta. Cartas comuns e armadilhas não podem repetir na mesma rodada. Sem jogada válida, o jogador compra uma carta se houver e passa a vez automaticamente.
+* **Rodada** – Cada participante joga uma vez, na ordem dos espaços numerados. Quem abre a rodada muda a cada volta. Cartas comuns e armadilhas não podem repetir na mesma rodada. Quando a mão inteira está bloqueada, toque no monte para pescar uma carta e encerrar o turno. Se o monte estiver vazio, a vez passa automaticamente. O contador de turnos recomeça a cada rodada, que começa pelo próximo jogador no sentido horário.
 * **Poção** – Pode ser jogada mesmo que já haja outra poção na mesa.
 * **Armadilha** – O próximo jogador na ordem rola o dado. Se sair ímpar, quem rolou compra três cartas. Se sair par, quem lançou a armadilha compra duas. A compra é limitada pelo monte. Se a armadilha era a última carta, a vitória depende do resultado.
 

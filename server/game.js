@@ -170,16 +170,18 @@ export default class Game {
 
   // A ordem das cartas conduz o treino sem alterar as regras das partidas normais.
   prepareTutorial() {
-    this.roundStarter = 2;
+    this.roundStarter = 1;
     const hands = [
       ['espada', 'poção', 'escudo'],
-      ['arco', 'arco', 'espada', 'machado', 'escudo', 'arco'],
-      ['poção', 'escudo', 'machado', 'espada', 'espada', 'arco'],
-      ['espada', 'armadilha', 'escudo', 'arco', 'escudo', 'machado']
+      ['poção', 'arco', 'arco', 'machado', 'machado', 'escudo'],
+      ['machado', 'escudo', 'escudo', 'espada', 'arco', 'poção'],
+      ['espada', 'espada', 'armadilha', 'escudo', 'espada', 'machado']
     ];
     this.deck.reset();
     const take = type => this.deck.cards.splice(this.deck.cards.findIndex(c => c.type === type), 1)[0];
     this.players.forEach((player, i) => { player.hand = hands[i].map(take); });
+    // Na segunda rodada, Espada e Escudo estão na mesa. A pesca dá um Arco.
+    this.deck.cards.unshift(take('arco'));
   }
 
   currentPlayer() {
@@ -371,7 +373,7 @@ export default class Game {
     this.turnIndex = next;
   }
 
-  // Se o jogador atual não tiver jogada possível, compra 1 carta e passa a vez.
+  // Só os adversários pescam automaticamente. Com o monte vazio, todos passam.
   // Repete para o próximo, se necessário (com loop guard).
   _autoDrawAndPassIfStuck(loopGuard = 0) {
     if (!this.started || this.finished) return;
@@ -385,8 +387,8 @@ export default class Game {
 
     if (this.hasPlayableCard(current.id)) return;
 
-    // Compra 1 carta se houver monte
     if (this.deck.remaining() > 0) {
+      if (!current.isAI) return;
       this.drawForPlayer(current.id, 1);
     }
 
@@ -398,7 +400,7 @@ export default class Game {
   }
 
   // A compra da vez só ocorre sem jogada. A armadilha tem resolução própria.
-  drawForPlayer(playerId, count = 1) {
+  drawForPlayer(playerId) {
     if (!this.started || this.finished) return { error: 'Partida inativa.' };
     // Durante armadilha, ninguém compra/joga até resolver.
     if (this.trapPending) {
@@ -419,12 +421,18 @@ export default class Game {
     if (this.hasPlayableCard(playerId)) {
       return { error: 'Você tem uma carta para jogar.' };
     }
-    const drawn = this.deck.draw(count);
+    const drawn = this.deck.draw(1);
     if (drawn.length === 0) {
       return { error: 'Não há mais cartas no monte.' };
     }
     player.hand.push(...drawn);
     return { success: true, drawn };
+  }
+
+  drawAndPass(playerId) {
+    const result = this.drawForPlayer(playerId);
+    if (result.success) this.advanceTurn();
+    return result;
   }
 
   // Estado simples para enviar ao cliente
@@ -453,8 +461,10 @@ export default class Game {
         isAI: !!p.isAI
       })),
       table: this.table,
-      remainingDeck: this.deck.remaining()
-      ,
+      remainingDeck: this.deck.remaining(),
+      canDraw: Boolean(this.started && !this.finished && !this.pendingTableClear &&
+        !this.trapPending && this.deck.remaining() && this.currentPlayer()?.id === viewerId &&
+        !this.hasPlayableCard(viewerId)),
       roundCount: this.roundCount,
       pendingTableClear: this.pendingTableClear,
       trapPending: this.trapPending,

@@ -42,7 +42,7 @@ test('campanha local valida a etapa e reconhece a vitória com o apelido salvo',
 test('treino local respeita o turno humano e os tempos da armadilha', () => {
   const game = createMatch({mode:'tutorial'},{name:'Lua',completed:0});
   const me = game.players[0];
-  const moves = ['poção','espada','escudo'];
+  const moves = ['poção','pescar','espada','arco','escudo'];
   const times = [];
   for (let i=0; i<30 && !game.finished; i++) {
     const action = automaticAction(game);
@@ -54,10 +54,33 @@ test('treino local respeita o turno humano e os tempos da armadilha', () => {
     else {
       assert.equal(game.currentPlayer(),me);
       const type = moves.shift();
-      game.playCard(me.id,me.hand.find(c => c.type === type).id);
+      if (type === 'pescar') assert.ok(game.drawAndPass(me.id).success);
+      else game.playCard(me.id,me.hand.find(c => c.type === type).id);
     }
   }
   assert.equal(game.winnerId,me.id);
   assert.deepEqual(times,[1500,5000]);
   assert.ok(!wonStage(game));
+});
+
+test('campanha e modo livre aguardam o toque no monte e alternam o primeiro turno', () => {
+  for (const options of [{mode:'campaign',stage:0},{mode:'free',arena:2,opponents:1}]) {
+    const game = createMatch(options,{name:'Lua',completed:0});
+    const [me, bot] = game.players;
+    game.turnIndex = game.roundStarter = 1;
+    me.hand = [{id:'last',type:'arco'}];
+    bot.hand = [{id:'a',type:'arco'}, {id:'b',type:'escudo'}];
+    automaticAction(game).run();
+    assert.equal(automaticAction(game),null);
+    assert.equal(game.getState(me.id).canDraw,true);
+    assert.equal(me.hand.length,1);
+    assert.equal(game.drawAndPass(me.id).drawn.length,1);
+    assert.ok(game.drawAndPass(me.id).error);
+    assert.equal(me.hand.length,2);
+    game.clearTable();
+    assert.equal(game.roundCount,2);
+    assert.equal(game.currentPlayer(),me);
+    assert.equal(game.getState(me.id).canDraw,false);
+    assert.ok(game.drawAndPass(me.id).error);
+  }
 });

@@ -27,6 +27,7 @@ function Match({ game, user, fromCampaign, onWin, onStart, onExit }) {
 
   return <GameBoard state={state} playerId={id} myAvatar={user.avatar}
     tutorialFromCampaign={fromCampaign}
+    onDraw={() => update(() => game.drawAndPass(id))}
     onPlay={card => update(() => game.playCard(id, card))}
     onRollDice={() => update(() => game.beginTrapRoll(id))}
     onClearTable={() => update(() => game.clearTable())}
