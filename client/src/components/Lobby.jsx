@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { AvatarImg } from './avatars.jsx';
 import './Lobby.css';
+import { BATTLES, TOTAL as total } from '../../../server/campaign.js';
 
 const arenas = ['Taverna', 'Bosque encantado', 'Dunas douradas', 'Fortaleza de gelo', 'Vulcão', 'Coliseu'];
-const total = arenas.length * 3;
+
 
 export default function Lobby({ user, onEdit, onJoin, lastMatch }) {
   const completed = user.completed ?? 0;
@@ -14,7 +15,7 @@ export default function Lobby({ user, onEdit, onJoin, lastMatch }) {
   const [count, setCount] = useState(lastMatch?.opponents ?? 1);
   const tutorial = fromCampaign => onJoin({ mode:'tutorial', fromCampaign });
   const campaign = mode === 'campaign';
-  const arena = campaign ? Math.floor(stage / 3) : freeArena;
+  const arena = campaign ? Math.floor(stage / BATTLES) : freeArena;
 
   return <main className="quest">
     <div className="quest-body">
@@ -30,7 +31,7 @@ export default function Lobby({ user, onEdit, onJoin, lastMatch }) {
         {!mode ? <><div className="quest-modes">
           <button className="scene-6" onClick={() => user.tutorialSeen ? setMode('campaign') : tutorial(true)}>
             <strong>Campanha</strong>
-            <span>{completed === total ? 'Concluída' : completed + ' de 18 batalhas vencidas'}</span>
+            <span>{completed === total ? 'Concluída' : completed + ' de ' + total + ' batalhas vencidas'}</span>
             <progress max={total} value={completed} aria-label="Campanha"/>
           </button>
           <button className="scene-2" onClick={() => setMode('free')}>
@@ -41,19 +42,19 @@ export default function Lobby({ user, onEdit, onJoin, lastMatch }) {
         </> : <>
           <div className="quest-map">
             {arenas.map((name, i) => {
-              const locked = campaign && i * 3 > completed;
-              const wins = Math.max(0, Math.min(3, completed - i * 3));
+              const locked = campaign && i * BATTLES > completed;
+              const wins = Math.max(0, Math.min(BATTLES, completed - i * BATTLES));
               return <button key={name} className={'scene-' + i} disabled={locked}
                 aria-pressed={arena === i}
-                onClick={() => campaign ? setStage(Math.min(next, i * 3 + 2)) : setFreeArena(i)}>
-                <small>Arena {i + 1}{campaign && (locked ? ' · Bloqueada' : ' · ' + wins + '/3')}</small>
+                onClick={() => campaign ? setStage(Math.min(next, (i + 1) * BATTLES - 1)) : setFreeArena(i)}>
+                <small>Arena {i + 1}{campaign && (locked ? ' · Bloqueada' : ' · ' + wins + '/' + BATTLES)}</small>
                 <strong>{name}</strong>
               </button>;
             })}
           </div>
           <div className="quest-battles">
             {[1,2,3].map(n => {
-              const index = arena * 3 + n - 1;
+              const index = arena * BATTLES + n - 1;
               return <button key={n} disabled={campaign && index > completed}
                 aria-pressed={campaign ? stage === index : count === n}
                 onClick={() => campaign ? setStage(index) : setCount(n)}>

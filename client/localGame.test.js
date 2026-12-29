@@ -84,3 +84,90 @@ test('campanha e modo livre aguardam o toque no monte e alternam o primeiro turn
     assert.ok(game.drawAndPass(me.id).error);
   }
 });
+
+test('pesca do adversário e passe com monte vazio ocupam turnos separados', () => {
+  const game = createMatch({mode:'free',opponents:2},{name:'Lua',completed:0});
+  const [me,a,b] = game.players;
+  game.roundStarter = game.turnIndex = 1;
+  a.hand = [{type:'arco',id:'a'}, {type:'escudo',id:'b'}];
+  b.hand = [{type:'arco',id:'c'}];
+  me.hand = [{type:'arco',id:'d'}];
+  game.deck.cards.length = 1;
+  const initial = game.getState(me.id);
+  automaticAction(game).run();
+  assert.equal(initial.table.length,0);
+  assert.equal(game.currentPlayer(),b);
+  assert.ok(game.passIfBlocked(b.id).error);
+  assert.equal(b.hand.length,1);
+  const draw = automaticAction(game);
+  assert.equal(draw.delay,1200);
+  draw.run();
+  assert.equal(game.currentPlayer(),me);
+  assert.equal(game.turnResults[b.id],'draw');
+  assert.equal(b.hand.length,2);
+  assert.ok(game.drawAndPass(me.id).error);
+  const pass = automaticAction(game);
+  assert.equal(pass.delay,1600);
+  pass.run();
+  assert.equal(game.turnResults[me.id],'pass');
+  assert.ok(game.pendingTableClear);
+  game.clearTable();
+  assert.deepEqual(game.turnResults,{});
+  assert.equal(game.currentPlayer(),b);
+  assert.ok(game.passIfBlocked(b.id).error);
+});
+
+test('a vitória em outra aba mantém o novo apelido e avatar', t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  let value;
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:()=>value,setItem:(_,v)=>{value=v;}
+  }});
+  t.after(()=>{
+    if (original) Object.defineProperty(globalThis,'localStorage',original);
+    else delete globalThis.localStorage;
+  });
+  const first = saveProfile({name:'Lua',avatar:'mage'});
+  saveProfile({...first,name:'Sol',avatar:'archer'});
+  saveProfile({...first,completed:2},false);
+  assert.deepEqual(loadProfile(),{name:'Sol',avatar:'archer',completed:2,tutorialSeen:false});
+});
+
+test('todas as etapas terminam sem perder cartas nem pular turnos', t => {
+  let seed = 817;
+  t.mock.method(Math,'random',()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32));
+  for (let stage=0;stage<18;stage++) {
+    const game = createMatch({mode:'campaign',stage},{name:'Lua',completed:stage});
+    const me = game.players[0];
+    const discarded = [];
+    let turns = 0;
+    for (let step=0;step<250 && !game.finished;step++) {
+      if (game.trapPending) {
+        const action = automaticAction(game);
+        if (action) action.run();
+        else assert.ok(game.beginTrapRoll(me.id).success);
+      } else if (game.pendingTableClear) {
+        assert.equal(turns,game.players.length);
+        turns=0;
+        discarded.push(...game.table);
+        game.clearTable();
+        assert.equal(game.lastTrapRoll,null);
+      } else {
+        assert.equal(game.turnIndex,(game.roundStarter+turns++)%game.players.length);
+        const action = automaticAction(game);
+        if (action) assert.ok(action.run().success);
+        else {
+          assert.equal(game.currentPlayer(),me);
+          const card = me.hand.find(c=>c.type==='poção'||!game.typeAlreadyOnTable(c.type));
+          assert.ok((card ? game.playCard(me.id,card.id) : game.drawAndPass(me.id)).success);
+        }
+      }
+      const cards = [...discarded,...game.table,...game.deck.cards,...game.players.flatMap(p=>p.hand)];
+      assert.equal(cards.length,50);
+      assert.equal(new Set(cards.map(c=>c.id)).size,50);
+    }
+    assert.ok(game.finished);
+    assert.equal(game.currentPlayer().id,game.winnerId);
+    assert.equal(game.currentPlayer().hand.length,0);
+  }
+});

@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { canFullscreen, enterOnce } from './Fullscreen.jsx';
-import logo from '../assets/ArchangelSoft.png';
+import logo from '../assets/ArchangelSoft.webp';
 
 export default function SplashScreen({ onSkip }) {
   return (

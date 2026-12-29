@@ -22,6 +22,13 @@ export const CARD_TYPES = {
 const COMMON_CARDS = [CARD_TYPES.MACHADO, CARD_TYPES.ESPADA, CARD_TYPES.ESCUDO, CARD_TYPES.ARCO];
 const SPECIAL_CARDS = [CARD_TYPES.POCAO, CARD_TYPES.ARMADILHA];
 
+// Regra única para a mão, os adversários e a validação da jogada.
+export function fitsTable(card, table) {
+  return card?.type === CARD_TYPES.POCAO ||
+    ((COMMON_CARDS.includes(card?.type) || card?.type === CARD_TYPES.ARMADILHA) &&
+      !table.some(c => c.type === card.type));
+}
+
 // Classe que representa um baralho de cartas Sequência
 class Deck {
   constructor() {
@@ -65,10 +72,12 @@ class Deck {
 
 // Classe do jogo
 export default class Game {
-  constructor(id) {
+  constructor(id, { pacedTurns = false } = {}) {
+    this.pacedTurns = pacedTurns;
     this.id = id;
     this.players = [];
     this.deck = new Deck();
+    this.turnResults = {};
     this.table = []; // cartas jogadas na sequência atual
     this.pendingTableClear = false;
     this.trapPending = null; // { trapperId, rollerId, status: 'awaitingRoll' }
@@ -158,6 +167,7 @@ export default class Game {
     this.roundStarter = Math.floor(Math.random() * this.players.length);
     if (this.match?.mode === 'tutorial') this.prepareTutorial();
     this.turnIndex = this.roundStarter;
+    this.turnResults = {};
     this.table = [];
     this.pendingTableClear = false;
     this.trapPending = null; // { trapperId, rollerId, status: 'awaitingRoll' }
@@ -198,16 +208,7 @@ export default class Game {
   // Regra: cartas comuns e armadilha NÃO podem repetir tipo na mesa; poção pode.
   hasPlayableCard(playerId) {
     const player = this.players.find(p => p.id === playerId);
-    if (!player) return false;
-    for (const c of player.hand) {
-      // proteção caso venha algum valor inválido
-      if (!c || !c.type) continue;
-      if ((COMMON_CARDS.includes(c.type) || c.type === CARD_TYPES.ARMADILHA) && this.typeAlreadyOnTable(c.type)) {
-        continue;
-      }
-      return true;
-    }
-    return false;
+    return !!player?.hand.some(card => fitsTable(card, this.table));
   }
 
   // Jogar carta: recebe jogador e id da carta.
@@ -241,11 +242,7 @@ export default class Game {
       return { error: 'Carta não está na mão.' };
     }
     const card = player.hand[cardIndex];
-    // Verificar regra de repetição de naipe para cartas comuns e armadilha.
-    // Apenas poção pode se repetir numa sequência; se o tipo da carta já estiver na mesa
-    // e for comum ou armadilha, a jogada é inválida.
-    if ((COMMON_CARDS.includes(card.type) || card.type === CARD_TYPES.ARMADILHA) &&
-        this.typeAlreadyOnTable(card.type)) {
+    if (!fitsTable(card, this.table)) {
       return { error: `O tipo ${card.type} já foi jogado nesta sequência.` };
     }
     // Remover carta da mão do jogador e adicioná‑la à mesa
@@ -270,7 +267,7 @@ export default class Game {
     }
 
     // Avançar turno
-    this.advanceTurn();
+    if (!this.finished) this.advanceTurn();
     return { success: true, events };
   }
 
@@ -302,7 +299,8 @@ export default class Game {
       return { error: 'Jogadores inválidos para armadilha.' };
     }
 
-    const drawPlayer = (roll % 2 === 1) ? roller : trapper;    const countToDraw = (roll % 2 === 1) ? 3 : 2;
+    const drawPlayer = (roll % 2 === 1) ? roller : trapper;
+    const countToDraw = (roll % 2 === 1) ? 3 : 2;
 
     // Compra cartas direto do deck (não usa drawForPlayer pra não conflitar com o estado da armadilha)
     const drawn = [];
@@ -345,6 +343,8 @@ export default class Game {
     if (trapper?.hand.length === 0) {
       this.finished = true;
       this.winnerId = trapper.id;
+      this.turnIndex = this.players.indexOf(trapper);
+      this.pendingTableClear = false;
       return [{ type: 'gameOver', winner: { id: trapper.id, name: trapper.name } }];
     }
     this._autoDrawAndPassIfStuck();
@@ -379,7 +379,8 @@ export default class Game {
     if (!this.started || this.finished) return;
     if (this.pendingTableClear) return;
     if (this.trapPending) return;
-    if (loopGuard > this.players.length) return;
+    // No jogo local o temporizador exibe cada turno, inclusive pescas e passes.
+    if (this.pacedTurns || loopGuard > this.players.length) return;
 
     // Nesta base o helper se chama currentPlayer().
     const current = this.currentPlayer();
@@ -392,6 +393,7 @@ export default class Game {
       this.drawForPlayer(current.id, 1);
     }
 
+    this.turnResults[current.id] ??= 'pass';
     const prevTurn = this.turnIndex;
     this._advanceTurnRaw();
     if (this.turnIndex === prevTurn) return;
@@ -426,7 +428,18 @@ export default class Game {
       return { error: 'Não há mais cartas no monte.' };
     }
     player.hand.push(...drawn);
+    this.turnResults[playerId] = 'draw';
     return { success: true, drawn };
+  }
+
+  passIfBlocked(playerId) {
+    if (!this.started || this.finished || this.trapPending || this.pendingTableClear ||
+        playerId !== this.currentPlayer()?.id || this.deck.remaining() || this.hasPlayableCard(playerId)) {
+      return { error: 'Não é possível passar.' };
+    }
+    this.turnResults[playerId] = 'pass';
+    this.advanceTurn();
+    return { success:true };
   }
 
   drawAndPass(playerId) {
@@ -460,14 +473,15 @@ export default class Game {
         ,
         isAI: !!p.isAI
       })),
-      table: this.table,
+      table: [...this.table],
+      turnResults: { ...this.turnResults },
       remainingDeck: this.deck.remaining(),
       canDraw: Boolean(this.started && !this.finished && !this.pendingTableClear &&
         !this.trapPending && this.deck.remaining() && this.currentPlayer()?.id === viewerId &&
         !this.hasPlayableCard(viewerId)),
       roundCount: this.roundCount,
       pendingTableClear: this.pendingTableClear,
-      trapPending: this.trapPending,
+      trapPending: this.trapPending && { ...this.trapPending },
       lastTrapRoll: this.lastTrapRoll
     };
   }
@@ -481,9 +495,11 @@ export default class Game {
   // 🎬 ENGINE PRO+: limpeza sincronizada da mesa
   clearTable() {
     if (!this.pendingTableClear || this.trapPending || this.finished) return;
+    this.turnResults = {};
     this.table = [];
 
     // Ao limpar a mesa, iniciamos oficialmente a próxima rodada.
+    this.lastTrapRoll = null;
     if (this._pendingRoundInc) {
       this.roundCount += 1;
     }
@@ -531,6 +547,7 @@ export default class Game {
     this.winnerId = null;
     this.turnIndex = 0;
     this.roundStarter = 0;
+    this.turnResults = {};
     this.table = [];
     this.pendingTableClear = false;
     this.trapPending = null; // { trapperId, rollerId, status: 'awaitingRoll' }

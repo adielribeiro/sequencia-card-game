@@ -1,4 +1,4 @@
-import Game from '../../../server/game.js';
+import Game, { fitsTable } from '../../../server/game.js';
 import { enemies, matchSettings, TOTAL } from '../../../server/campaign.js';
 
 const KEY = 'sequencia.solo.v1';
@@ -19,11 +19,12 @@ export function loadProfile() {
   }
 }
 
-export function saveProfile(profile) {
+export function saveProfile(profile, editing = true) {
   // Uma vitória ou edição em outra aba não deve regredir a campanha.
   const previous = loadProfile();
+  const identity = editing || !previous || profile.temporary ? profile : previous;
   const next = {
-    name:profile.name.trim(), avatar:profile.avatar,
+    name:identity.name.trim(), avatar:identity.avatar,
     completed:Math.max(previous?.completed ?? 0, profile.completed ?? 0),
     tutorialSeen:Boolean(previous?.tutorialSeen || profile.tutorialSeen)
   };
@@ -38,7 +39,7 @@ export function saveProfile(profile) {
 export function createMatch(options, user) {
   const match = matchSettings(options, user.completed);
   if (match.error) throw new Error(match.error);
-  const game = new Game('solo');
+  const game = new Game('solo', { pacedTurns:true });
   game.match = match;
   game.addPlayer(user.name, 'local');
   for (const name of enemies[match.arena].slice(0, match.opponents)) {
@@ -59,12 +60,13 @@ export function automaticAction(game) {
     return { delay:2400, run:() => game.beginTrapRoll(trap.rollerId) };
   }
   if (game.pendingTableClear) return null;
-  const bot = game.currentPlayer();
-  if (!bot.isAI) return null;
-  return { delay:1200, run:() => {
-    const card = bot.hand.find(c => c.type === 'poção' || !game.typeAlreadyOnTable(c.type));
-    if (card) return game.playCard(bot.id, card.id);
-    if (game.deck.remaining()) game.drawForPlayer(bot.id);
-    game.advanceTurn();
-  }};
+  const player = game.currentPlayer();
+  const card = player.hand.find(c => fitsTable(c, game.table));
+  if (!card && !game.deck.remaining()) {
+    return { delay:1600, run:() => game.passIfBlocked(player.id) };
+  }
+  if (!player.isAI) return null;
+  return { delay:1200, run:() => card
+    ? game.playCard(player.id, card.id)
+    : game.drawAndPass(player.id) };
 }

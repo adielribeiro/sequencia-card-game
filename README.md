@@ -14,13 +14,13 @@ Ao abrir a campanha pela primeira vez, o jogador recebe um treino curto contra t
 
 ### Adversários e ritmo
 
-Cada bot escolhe a primeira carta válida. Quando precisa rolar o dado, espera 2,4 segundos após receber a vez de rolar. A animação dura 1,5 segundo. O jogo mantém o resultado por cinco segundos antes de liberar a mesa. O último resultado continua visível junto à mão.
+Cada bot escolhe a primeira carta válida. Quando precisa rolar o dado, espera 2,4 segundos após receber a vez de rolar. A animação dura 1,5 segundo. O jogo mantém o resultado por cinco segundos antes de liberar a mesa. O resultado fica junto à mão até o fim da rodada. A mesa mostra quem pescou ou passou. O adversário espera 1,2 segundo antes de jogar ou pescar. Sem jogada e sem cartas no monte, a vez passa após 1,6 segundo.
 
 ### Arte e testes
 
 As seis ilustrações ficam em `client/public/assets/reliquias.webp`, em duas linhas de três quadrados. A primeira traz machado, espada e escudo. A segunda traz arco, poção e armadilha. O componente `Card.jsx` define os recortes e as cores.
 
-Execute `node --test server/trap.test.js` a partir da raiz após instalar as dependências. Atualize cliente e servidor juntos para sincronizar as etapas da armadilha.
+Com Node.js 24, instale as dependências com `npm ci --prefix client` e `npm ci --prefix server`. Execute `npm test` na raiz para verificar regras, perfil, campanha, tutorial e compatibilidade com o servidor legado.
 
 ## Estrutura do projeto
 
@@ -34,8 +34,8 @@ sequencia/
 └── client/                  — código React (Vite)
     ├── package.json         — dependências e scripts do cliente
     ├── vite.config.js       — configuração do Vite
-    ├── public/
-    │   └── index.html       — documento HTML inicial
+    ├── public/               — recursos estáticos
+    ├── index.html       — documento HTML inicial
     └── src/
         ├── main.jsx         — ponto de entrada React
         ├── App.jsx          — componente raiz

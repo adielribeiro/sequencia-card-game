@@ -26,7 +26,7 @@ function Match({ game, user, fromCampaign, onWin, onStart, onExit }) {
   }, [game, state]);
 
   return <GameBoard state={state} playerId={id} myAvatar={user.avatar}
-    tutorialFromCampaign={fromCampaign}
+    temporary={user.temporary} tutorialFromCampaign={fromCampaign}
     onDraw={() => update(() => game.drawAndPass(id))}
     onPlay={card => update(() => game.playCard(id, card))}
     onRollDice={() => update(() => game.beginTrapRoll(id))}
@@ -50,7 +50,7 @@ export default function App() {
   }, [showSplash]);
 
   function save(changes) {
-    setUser(saveProfile({ ...user, ...changes }));
+    setUser(saveProfile({ ...user, ...changes }, !user || editing));
   }
 
   function start(options) {
