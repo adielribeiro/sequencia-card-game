@@ -39,15 +39,9 @@ function Match({ game, user, fromCampaign, onWin, onStart, onExit }) {
 export default function App() {
   const [user, setUser] = useState(loadProfile);
   const [editing, setEditing] = useState(false);
-  const [showSplash, setShowSplash] = useState(!user);
+  const [showSplash, setShowSplash] = useState(true);
   const [lastMatch, setLastMatch] = useState(null);
   const [game, setGame] = useState(null);
-
-  useEffect(() => {
-    if (!showSplash) return;
-    const timer = setTimeout(() => setShowSplash(false), 1500);
-    return () => clearTimeout(timer);
-  }, [showSplash]);
 
   function save(changes) {
     setUser(saveProfile({ ...user, ...changes }, !user || editing));

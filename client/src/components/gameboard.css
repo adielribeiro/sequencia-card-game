@@ -216,11 +216,6 @@
 .gameRoot > button.sq-expand {
   position:absolute; top:max(10px,env(safe-area-inset-top)); right:max(12px,env(safe-area-inset-right)); z-index:4;
 }
-.gameRoot button.splashScreen {
-  position:fixed; inset:0; z-index:9999; padding:0; border:none; width:100%; height:100%; cursor:pointer;
-}
-.splashScreen span {position:absolute;bottom:9%;color:#ffdf9b;font:600 15px system-ui}
-.splashScreen .splashLogo {max-height:72svh;object-fit:contain}
 @media (max-width:650px) and (orientation:portrait) {
   .sq nav {gap:3px}
   .sq .sq-turn {left:43%;max-width:27%;font-size:15px}
